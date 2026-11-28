@@ -4,16 +4,6 @@
 
 Read [README.md](README.md) first; this file is the orientation and the rules.
 
-## Part of the castomo estate
-
-Before building anything here that sounds generic (auth, storage, email/SMS/push, payments,
-files, chat, scraping, PDF, reference data, dashboards UI), check the estate catalog — it
-almost certainly exists already: `kupisiewicz/castomapi-box/ECOSYSTEM.md`
-
-```bash
-gh api repos/kupisiewicz/castomapi-box/contents/ECOSYSTEM.md --jq .content | base64 -d
-```
-
 ## Commands
 
 ```bash
@@ -35,4 +25,3 @@ Other docs: `docs/GUIDE.md` (every skill, eight use cases, why), `CONTRIBUTING.m
 
 1. No secret, key or token is ever committed to this repository.
 2. Code comments explain *why* and what is going on, in full sentences, so a human or an agent can pick the code up cold. English only.
-3. If this repo changes what it can do, update `ECOSYSTEM.md` in castomapi-box in the same piece of work.
