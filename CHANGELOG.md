@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **`/define-done`, `/is-done`, `/done`: one definition of done per session, measured and closed.** `/define-done <goal>` turns a sentence into checkable criteria, each with an owner (`agent`, `user`, `external`), a check and a step on the ladder `agreed → built → checked → integrated → live → proven → closed`; it asks at most three questions, each with a default. `/is-done` runs every check now, writes the evidence into the definition and stops with the agent's next steps and the user's moves. `/done` does the agent's part, proves every criterion again and closes the records; it never says "done" with a gap, and `force:`, `waive C<n>:` and `drop:` close with the user's reason on record. The definition lives at `~/.claude/checkpoints/<project>/done/<session-id>.md`, written through `scripts/done-contract.sh`.
+  - The evidence gate holds "done" to the commands of this session's open criteria (waived ones are skipped), as it already does for the brief.
+  - After a compaction, the session is pointed back at its definition with its open count. A new session is told when an earlier one left a definition open in the same project, and picks it up only on the user's yes.
+  - 25 new tests (244 in all).
+
 ## 0.2.0 — 2026-11-25
 
 **Three groups of skills now:** Remember (work survives compaction and new sessions), Prove (agree the task, check every claim) and Run (swarms, context audit, health checks). New since 0.1.0: `/swarm`, `/context-audit`, `/compact-check`, `/lesson` (with `/lesson mine`), `/decision`, `/brief` with its guard, the evidence gate, project picking, `/doctor` and `/cure`. Ten commands and three hooks in all, still only bash and jq. 219 tests, CI on Ubuntu and macOS.

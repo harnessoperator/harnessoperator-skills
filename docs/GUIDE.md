@@ -7,7 +7,7 @@ This is the long-form companion to the [README](../README.md): what every skill 
 eight situations where they change the outcome, and why they are worth running if you
 operate AI coding agents all day. Install and configuration details stay in the README.
 
-10 commands · 3 hooks · 219 black-box tests · CI on Ubuntu and macOS · needs only bash and jq
+13 commands · 3 hooks · 244 black-box tests · CI on Ubuntu and macOS · needs only bash and jq
 
 ---
 
@@ -34,11 +34,12 @@ by hand, and the skill that takes each one over.
 | Stage | Skills | What happens |
 |---|---|---|
 | **Open** | startup pointer · project picking · decision count | The session is told where the last checkpoint is and how many decisions are in force. In a workspace folder, it settles the project first. |
-| **Agree** | `/brief` | Task, focus and checkable "done means", confirmed before any code. |
+| **Agree** | `/brief` · `/define-done` | Task, focus and checkable "done means", confirmed before any code, or defined mid-session in one sentence. |
 | **Build** | `/swarm` · `/lesson` · `/decision` | Fan out across agents. Corrections become rules. Choices are logged. |
 | **Freeze** | `/checkpoint` · `/compact-check` | A verified record, then a three-line answer: compact now, and is it safe? |
 | **Survive** | compact hook | The summary is saved and checked, and the raw transcript is kept. |
 | **Continue** | `/summary` | Done, in progress and not started, checked against live git state. |
+| **Finish** | `/is-done` · `/done` | Measure the gap to done now, then close the agent's part and prove it. |
 | **Maintain** | `/doctor` · `/cure` | Find what is broken in the setup, then fix it safely and check again. |
 
 The **evidence gate** runs at every stop of every turn. No claim of "passes", "live" or
@@ -104,6 +105,29 @@ instead of guessing. It also lists the uncommitted and unpushed work in every re
 session touched. It changes nothing.
 
 ### Agree: settle what the work is before it starts
+
+#### `/define-done [goal]`, `/is-done`, `/done`
+
+One definition of done per session, as checks anyone can run: each criterion has a check,
+an owner (agent, you, or a third party) and a step on the ladder from built to live,
+proven on live and closed.
+
+```
+/define-done make this project work great on mobile
+/is-done
+/done
+```
+
+- `/define-done` proposes and carries on; it asks at most three questions, each with a
+  default.
+- `/is-done` runs every check now, writes the evidence into the definition, lists what is
+  left and whose move it is, and stops.
+- `/done` does the agent's part, proves every criterion again and closes the records. It
+  never says "done" with a gap; `force:`, `waive C<n>:` and `drop:` close with your reason
+  on record.
+
+**What's different:** "almost done" becomes a list with owners, and the last steps (merge,
+deploy, check it live, tidy up) stop getting lost.
 
 #### `/brief [task and/or focus]`
 
@@ -383,7 +407,7 @@ over, with files, hooks and checks instead of reminders.
 - **Tuned on real sessions.** The evidence gate was replayed over 408 real turns before it
   shipped. Each false alarm it raised in live use became a regression test.
 - **No dependencies.** bash, jq and git. It runs on macOS's stock bash 3.2 and on Linux,
-  with 219 black-box tests on both in CI. Installing twice changes nothing, and uninstall
+  with 244 black-box tests on both in CI. Installing twice changes nothing, and uninstall
   removes it all.
 
 ## Install
