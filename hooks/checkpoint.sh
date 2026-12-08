@@ -122,6 +122,16 @@ case "$event" in
       all=$(grep -c '^## D[0-9]' "$f"); old=$(grep -ciE '^- \*\*Status:\*\* *superseded' "$f")
       [ $((all - old)) -gt 0 ] && echo "$((all - old)) settled decisions for this project: $f. Check it before reopening a choice."
     }
+    # A definition of done (/define-done) is per session: done/<session-id>.md. Only the
+    # status is read here; the criteria stay on disk until the model reads them.
+    still_open() { case "$(sed -n 's/^- status: *//p' "$1" | head -1)" in (open|closing|your-move|draft) return 0 ;; esac; return 1; }
+    # open_count <file> [owner]: unticked criteria under "## Done means", all or one
+    # owner's. Offers use the same checkbox shape and never count.
+    open_count() {
+      awk -v o="${2:-}" '/^## /{on = ($0 ~ /^## Done means/); next}
+        on && /^- \[ \] C[0-9]+ · / { split($0, p, " · "); if (o == "" || p[2] == o) n++ }
+        END { print n + 0 }' "$1"
+    }
     if [ "$(field .source)" = startup ]; then
       # A brand-new session: just say a checkpoint exists, don't load it (cheap).
       newest=$(ls -t "$dir/CHECKPOINT.md" "$dir/latest.md" 2>/dev/null | head -1)
@@ -152,6 +162,10 @@ case "$event" in
       fi
       [ -n "$ctx" ] && [ -z "$umbrella" ] && ctx="$ctx Read one only if the user resumes earlier work or runs /summary."
       dec=$(decisions "$dir"); [ -n "$dec" ] && ctx="${ctx:+$ctx }$dec"
+      # A new session never inherits another session's contract by itself: it is named,
+      # and /is-done asks before picking it up.
+      theirs=$(ls -t "$dir"/done/*.md 2>/dev/null | while IFS= read -r f; do still_open "$f" && { echo "$f"; break; }; done)
+      [ -n "$theirs" ] && ctx="${ctx:+$ctx }Open definition of done from an earlier session in this project: $theirs ($(open_count "$theirs") criteria open). If the user resumes that work, run /is-done to pick it up."
       [ -z "$ctx" ] && exit 0
     else
       # This session's own newest checkpoint, not whichever session compacted last. Search
@@ -174,6 +188,11 @@ case "$event" in
       # A summary paraphrases the task; the /brief file keeps the user's own words and the
       # agreed "Done means". The age lets the model tell this task's brief from an old one.
       [ -f "$dir/BRIEF.md" ] && ctx="$ctx Task brief for this project: $dir/BRIEF.md ($(age "$dir/BRIEF.md") old). If it is this session's task, re-read it: it holds the focus and what done means."
+      # This session's own definition of done, found by its id like the checkpoint above.
+      mine=$(ls "$base"/*/done/"$session".md 2>/dev/null | head -1)
+      if [ -n "$mine" ] && still_open "$mine" && [ "$(open_count "$mine")" -gt 0 ]; then
+        ctx="$ctx Definition of done for this session: $mine — $(open_count "$mine") criteria open ($(open_count "$mine" agent) agent, $(open_count "$mine" user) user). Re-read it before continuing; /is-done measures the gap."
+      fi
     fi
     jq -n --arg ctx "$ctx" '{hookSpecificOutput:{hookEventName:"SessionStart",additionalContext:$ctx}}'
     ;;

@@ -39,8 +39,11 @@ keep the state on disk instead.
 | Skill | What it does | How it runs |
 |---|---|---|
 | **`/brief`** | Before any code, writes the task back as a short brief you confirm: your words, your focus, checkable "done means", scope, what not to touch. | You type it |
+| **`/define-done`** | Any time, in one sentence: turns your goal into checkable criteria, each with an owner (agent or you) and how far it must go (built, live, proven on live). Asks at most three questions, each with a default. | You type it |
+| **`/is-done`** | Runs every check of that definition now and shows what is met, what is left, and whose move it is. Changes nothing but the definition's evidence. | You type it |
+| **`/done`** | Does the agent's part of what is left, proves every criterion again, closes the records, and says "done" only if it is. `/done force: <reason>` closes with the gaps on record. | You type it |
 | **brief guard** | Blocks edits to anything the brief lists under "Don't touch". | Automatic |
-| **evidence gate** | When the agent claims "tests pass", "deployed", "merged" or "fixed", it checks that this turn actually ran something that shows it. If not, it sends the agent back once. It also holds "done" to the brief's checks. | Automatic |
+| **evidence gate** | When the agent claims "tests pass", "deployed", "merged" or "fixed", it checks that this turn actually ran something that shows it. If not, it sends the agent back once. It also holds "done" to the checks in the brief and in this session's definition of done. | Automatic |
 
 ### 3. Run: operate the harness at scale and keep it healthy
 
@@ -63,6 +66,9 @@ start task  /brief UI matters most    agree on the task; nothing is built until 
 work        (automatic)               gate checks claims · guard protects files · compaction saved
 milestone   /checkpoint               a verified "last known good"
 you correct /lesson                   the correction becomes a rule, filed once
+mid-task    /define-done works on phones  what "done" means here, as checks with owners
+            /is-done                  what is still left, measured now
+            /done                     finish the agent's part, prove it, close the records
 you decide  /decision                 settled, and every later session knows it
 big job     /swarm 6 audit billing    six agents, the right models, one reviewer
 weekly      /doctor  →  /cure         is everything still working? fix what isn't
@@ -105,7 +111,7 @@ own entries, and backs up every file it changes first
 
 | Installs | To |
 |---|---|
-| `commands/checkpoint.md`, `commands/summary.md`, `commands/swarm.md`, `commands/context-audit.md`, `commands/compact-check.md`, `commands/lesson.md`, `commands/decision.md`, `commands/brief.md`, `commands/doctor.md`, `commands/cure.md` | `~/.claude/commands/` |
+| `commands/checkpoint.md`, `commands/summary.md`, `commands/swarm.md`, `commands/context-audit.md`, `commands/compact-check.md`, `commands/lesson.md`, `commands/decision.md`, `commands/brief.md`, `commands/doctor.md`, `commands/cure.md`, `commands/define-done.md`, `commands/is-done.md`, `commands/done.md` | `~/.claude/commands/` |
 | `hooks/checkpoint.sh` | `~/.claude/hooks/harnessoperator/checkpoint.sh` |
 | `hooks/evidence-gate.sh` | `~/.claude/hooks/harnessoperator/evidence-gate.sh` |
 | `hooks/brief-guard.sh` | `~/.claude/hooks/harnessoperator/brief-guard.sh` |
@@ -114,6 +120,7 @@ own entries, and backs up every file it changes first
 | `scripts/lesson-search.sh` | `~/.claude/hooks/harnessoperator/lesson-search.sh` (run by `/lesson`, not a hook) |
 | `scripts/lesson-mine.sh` | `~/.claude/hooks/harnessoperator/lesson-mine.sh` (run by `/lesson mine`, not a hook) |
 | `scripts/decision-log.sh` | `~/.claude/hooks/harnessoperator/decision-log.sh` (run by `/decision`, `/checkpoint` and `/summary`, not a hook) |
+| `scripts/done-contract.sh` | `~/.claude/hooks/harnessoperator/done-contract.sh` (run by `/define-done`, `/is-done` and `/done`, not a hook) |
 | `scripts/doctor.sh`, `scripts/cure.sh` | `~/.claude/hooks/harnessoperator/` (run by `/doctor` and `/cure`, not hooks), plus a `source` file naming the checkout it was installed from |
 | Hook entries: `PreCompact`, `PostCompact`, `SessionStart` (matcher `compact\|startup`), `Stop` (evidence gate), `PreToolUse` (brief guard, matcher `Edit\|Write\|MultiEdit\|NotebookEdit\|…ctx_patch`) | merged into `~/.claude/settings.json` |
 | `compact/compact-instructions.md` | appended to `~/.claude/CLAUDE.md` between `harnessoperator` marker comments |
@@ -313,6 +320,50 @@ them in `~/.claude/checkpoints/<project>/DECISIONS.md`:
 - **Seen at every start.** A new session, and a session right after a compact, are told
   "N settled decisions for this project: <path>". `/summary` lists them, and
   `/checkpoint` adds its own "Decisions made" items to the log.
+
+### `/define-done`, `/is-done`, `/done`: what done means, how far off it is, and closing it
+
+A session that is "almost done" is the most expensive kind: the last steps (merge, deploy,
+check it on the live site, tidy up) are the ones that get forgotten. These three keep one
+definition of done per session, on disk, and measure against it.
+
+```
+/define-done make this project work great on mobile   write the definition
+/define-done also the admin pages                     add criteria to it
+/is-done                                              measure it now
+/done                                                 close it, or say exactly what is yours
+/done waive C3: not this week                         drop one criterion, on record
+/done force: shipping as is                           close with every gap on record
+```
+
+- **Checkable, with owners.** "Great on mobile" becomes things an outsider can see: no
+  sideways scroll at 360 px, tap targets at least 44 px, a Lighthouse score. Each criterion
+  names its check (a command in backticks, a URL, a viewport, a PR), an owner (`agent`,
+  `user` or `external`) and a step on the ladder
+  `agreed → built → checked → integrated → live → proven → closed`. Deployable work aims
+  at `closed`: live, checked on live, and nothing left dangling.
+- **It proposes, then carries on.** At most three questions, each with a default. With
+  none, the definition is shown and the work goes on; you correct it by replying.
+- **`/is-done` measures and stops.** Every check runs again now; an old tick at another
+  commit counts as unknown. The report lists the agent's next steps and your moves, then
+  waits for `go` or `/done`.
+- **`/done` never says done with a gap.** It does the agent's part, never yours: merging
+  and approving stay with you unless the project's rules say otherwise, and it deploys
+  only when the definition gives the deploy to the agent (the default when the project
+  has its own deploy command; one reply moves it to you). It checks
+  everything again, then runs `/checkpoint`. A criterion that fails twice the same way is
+  marked blocked, not retried forever. Waivers and forced closes keep your reason, word for
+  word, and are reported as "closed", not "done".
+- **Enforced and remembered.** The file is
+  `~/.claude/checkpoints/<project>/done/<session-id>.md`, one per session, so parallel
+  sessions never overwrite each other. The evidence gate holds "done" to its commands, a
+  compacted session is pointed back at it with its open count, and a new session in the
+  same folder is told an earlier one left a definition open (it picks it up only when you
+  say so).
+- **`/brief` or `/define-done`?** `/define-done` is the result and how it is judged: "a cake
+  that 7 of 10 judges call sweet and delicious". `/brief` is the whole recipe: what, when and
+  how, with scope and "don't touch", waiting for "Go" before any work. Use `/define-done`
+  any time, in one sentence; a session may start without one and get it later.
 
 ### `/brief`: agree on the task before the work
 
@@ -522,7 +573,7 @@ checkpoints stay in `~/.claude/checkpoints/`; delete that folder to remove them 
 bash tests/test-checkpoint.sh
 ```
 
-219 black-box tests run the real hook, helper scripts, installer and uninstaller against a temporary
+244 black-box tests run the real hook, helper scripts, installer and uninstaller against a temporary
 `HOME`, so your own `~/.claude` is never touched. They cover hardlinks, retention,
 session-aware pointers, path handling, permissions, installer idempotency and
 uninstall. CI runs them on Ubuntu and macOS, and runs ShellCheck. See

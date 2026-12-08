@@ -191,8 +191,8 @@ inst() { HOME="$1" "$SH" "$REPO/install.sh" >/dev/null 2>&1; }
 inst "$ih"; inst "$ih"; cp "$C/CLAUDE.md" "$sandbox/md2"; inst "$ih"
 count() { jq --arg c "$IH" "[.hooks.$1[]?.hooks[] | select(.command==\$c)] | length" "$S"; }
 check "install: hook installed and executable" '[ -x "$IH" ]'
-check "install: commands installed" '[ -f "$C/commands/checkpoint.md" ] && [ -f "$C/commands/summary.md" ] && [ -f "$C/commands/swarm.md" ] && [ -f "$C/commands/context-audit.md" ] && [ -f "$C/commands/compact-check.md" ] && [ -f "$C/commands/lesson.md" ] && [ -f "$C/commands/decision.md" ] && [ -f "$C/commands/brief.md" ] && [ -f "$C/commands/doctor.md" ] && [ -f "$C/commands/cure.md" ]'
-check "install: helper scripts beside the hook, executable" '[ -x "$(dirname "$IH")/context-inventory.sh" ] && [ -x "$(dirname "$IH")/compact-check.sh" ] && [ -x "$(dirname "$IH")/lesson-search.sh" ] && [ -x "$(dirname "$IH")/decision-log.sh" ] && [ -x "$(dirname "$IH")/lesson-mine.sh" ]'
+check "install: commands installed" '[ -f "$C/commands/checkpoint.md" ] && [ -f "$C/commands/summary.md" ] && [ -f "$C/commands/swarm.md" ] && [ -f "$C/commands/context-audit.md" ] && [ -f "$C/commands/compact-check.md" ] && [ -f "$C/commands/lesson.md" ] && [ -f "$C/commands/decision.md" ] && [ -f "$C/commands/brief.md" ] && [ -f "$C/commands/doctor.md" ] && [ -f "$C/commands/cure.md" ] && [ -f "$C/commands/define-done.md" ] && [ -f "$C/commands/is-done.md" ] && [ -f "$C/commands/done.md" ]'
+check "install: helper scripts beside the hook, executable" '[ -x "$(dirname "$IH")/context-inventory.sh" ] && [ -x "$(dirname "$IH")/compact-check.sh" ] && [ -x "$(dirname "$IH")/lesson-search.sh" ] && [ -x "$(dirname "$IH")/decision-log.sh" ] && [ -x "$(dirname "$IH")/lesson-mine.sh" ] && [ -x "$(dirname "$IH")/done-contract.sh" ]'
 for e in PreCompact PostCompact SessionStart; do
   check "install x3: exactly one $e entry (idempotent)" '[ "$(count $e)" = 1 ]'
 done
@@ -224,7 +224,7 @@ mkdir -p "$C/checkpoints/x"; echo keep > "$C/checkpoints/x/latest.md"
 HOME="$ih" "$SH" "$REPO/uninstall.sh" >/dev/null 2>&1
 check "uninstall: our hooks removed" '[ "$(count PreCompact)$(count PostCompact)$(count SessionStart)$(gcount Stop)" = 0000 ] && [ ! -e "$IG" ] && [ ! -e "$IBG" ] && [ "$(jq "[.hooks.PreToolUse[]?] | length" "$S")" = 0 ]'
 check "uninstall: other hooks and settings kept" 'jq -e ".model==\"keep\" and ([.hooks.SessionStart[].hooks[].command] | index(\"other-tool\"))" "$S" >/dev/null'
-check "uninstall: hook, helper and commands removed" '[ ! -e "$IH" ] && [ ! -e "$(dirname "$IH")" ] && [ ! -e "$C/commands/checkpoint.md" ] && [ ! -e "$C/commands/summary.md" ] && [ ! -e "$C/commands/swarm.md" ] && [ ! -e "$C/commands/context-audit.md" ] && [ ! -e "$C/commands/compact-check.md" ] && [ ! -e "$C/commands/lesson.md" ] && [ ! -e "$C/commands/decision.md" ] && [ ! -e "$C/commands/brief.md" ] && [ ! -e "$C/commands/cure.md" ]'
+check "uninstall: hook, helper and commands removed" '[ ! -e "$IH" ] && [ ! -e "$(dirname "$IH")" ] && [ ! -e "$C/commands/checkpoint.md" ] && [ ! -e "$C/commands/summary.md" ] && [ ! -e "$C/commands/swarm.md" ] && [ ! -e "$C/commands/context-audit.md" ] && [ ! -e "$C/commands/compact-check.md" ] && [ ! -e "$C/commands/lesson.md" ] && [ ! -e "$C/commands/decision.md" ] && [ ! -e "$C/commands/brief.md" ] && [ ! -e "$C/commands/cure.md" ] && [ ! -e "$C/commands/define-done.md" ] && [ ! -e "$C/commands/done.md" ]'
 check "uninstall: compact block removed, own content kept" '! grep -q harnessoperator "$C/CLAUDE.md" && grep -q "keep me" "$C/CLAUDE.md"'
 check "uninstall: checkpoints kept" '[ -f "$C/checkpoints/x/latest.md" ]'
 
@@ -510,6 +510,96 @@ check "gate: the brief command ran BEFORE the last edit -> block" 'blocks "$(gat
 check "gate: a session that never saw the brief is not held to it" '[ -z "$(gate "$eg/b4.jsonl")" ]'
 { cat "$bt"; be "$bp/src/app.js"; say "Changed the handler; next I wire the form."; } > "$eg/b5.jsonl"
 check "gate: a turn that does not call the task done is not held to the brief" '[ -z "$(gate "$eg/b5.jsonl")" ]'
+
+# --- done contract (/define-done, /is-done, /done: helper, SessionStart, gate) -----------
+DCS="$REPO/scripts/done-contract.sh"
+check "done-contract.sh: executable, bash -n" '[ -x "$DCS" ] && bash -n "$DCS"'
+# Inside the repo, not the temp sandbox: the gate ignores edits under /tmp and /var/folders.
+dcp="$REPO/.done-test.$$"; trap 'rm -rf "$sandbox" "$bp" "$dcp"' EXIT; mkdir -p "$dcp/sub"; git -C "$dcp" init -q
+dcroot=$(cd "$dcp" && pwd -P); dcdir="$sandbox/.claude/checkpoints/$(printf '%s' "$dcroot" | sed 's#[^A-Za-z0-9]#-#g')/done"
+dc() { (cd "$dcp/sub" && CLAUDE_CODE_SESSION_ID="${SID-s-1}" HOME="$sandbox" "$SH" "$DCS" "$@"); }
+check "done-contract: path keyed by repo root and session id, folder 700" '[ "$(dc path)" = "$dcdir/s-1.md" ] && [ "$(perm "$dcdir")" = 700 ]'
+check "done-contract: a hostile session id cannot leave the folder" '[ "$(SID=../../evil dc path)" = "$dcdir/evil.md" ]'
+check "done-contract: no session id -> unknown-<date>" '[ "$(SID= dc path)" = "$dcdir/unknown-$(date +%F).md" ]'
+check "done-contract: no contract -> says so, rc=0" 'dc open | grep -q "No done contract for this session"'
+# The format block from /define-done, filled in: what the prompt teaches must parse.
+contract_fixture() {   # status -> a contract with one met, one waived and three open criteria
+  cat <<EOC
+# Done — demo — 2026-12-08 21:10
+- id: 3f9a1c22d0b4
+- session: s-1
+- folder: $dcroot
+- status: $1
+- target: closed
+- agreed: assumed
+- hope-task: -
+
+## Goal
+"make it work great on mobile"
+
+## Done means
+- [x] C1 · agent · checked · command — the test suite passes
+  - check: \`bash tests/run.sh\`
+  - from: rule (CLAUDE.md)
+  - evidence: 2026-12-08 21:40 a1b2c3d — passed 12, failed 0
+- [ ] C2 · agent · checked · command — no page scrolls sideways at 360 px
+  - check: \`npx playwright test mobile.spec.js\`
+  - from: user
+- [-] C3 · agent · checked · command — Lighthouse mobile at least 90
+  - check: \`npx lighthouse http://localhost:3000\`
+  - waived: 2026-12-08 by user — "not this week"
+- [ ] C4 · user · integrated · pr — the PR is merged
+  - check: \`gh pr view 41\`
+- [ ] C5 · external · live · url — the store approves the listing
+
+## Offers
+- [ ] C9 · agent · checked · file — not a criterion: offers sit outside Done means
+## History
+- 2026-12-08 21:10 — defined
+EOC
+}
+contract_fixture open > "$dcdir/s-1.md"
+dco=$(dc open)
+check "done-contract: open lists only unticked criteria in Done means" '[ "$(printf "%s\n" "$dco" | grep -c "^- \[ \] C")" = 3 ] && ! grep -qE "C(1|3|9) " <<<"$dco"'
+check "done-contract: open counts per owner" 'grep -qF "open: 1 agent, 1 user, 1 external" <<<"$dco"'
+contract_fixture open > "$dcdir/s-2.md"; contract_fixture done > "$dcdir/s-3.md"
+check "done-contract: others lists another session's open contract, not a closed one, not its own" '[ "$(dc others)" = "$dcdir/s-2.md" ]'
+check "done-contract: unknown subcommand -> usage, rc!=0" '! dc bogus >/dev/null 2>&1'
+rm "$dcdir/s-2.md" "$dcdir/s-3.md"
+# SessionStart: after a compaction, the session's own contract is named with its counts;
+# at startup, an open contract of an earlier session is named, never taken over.
+jq -nc --arg c "$dcp" --arg m "$full_u" '{hook_event_name:"PostCompact",trigger:"auto",session_id:"s-1",cwd:$c,compact_summary:$m}' | run >/dev/null
+out=$(jq -nc --arg c "$dcp" '{hook_event_name:"SessionStart",source:"compact",session_id:"s-1",cwd:$c}' | run)
+check "compact SessionStart: names this session's contract and its open counts" 'ctx "$out" | grep -qF "Definition of done for this session: $dcdir/s-1.md — 3 criteria open (1 agent, 1 user)"'
+out=$(jq -nc --arg c "$dcp" '{hook_event_name:"SessionStart",source:"compact",session_id:"s-9",cwd:$c}' | run)
+check "compact SessionStart: another session's contract is not claimed" '! ctx "$out" | grep -qF "Definition of done for this session"'
+out=$(jq -nc --arg c "$dcp" '{hook_event_name:"SessionStart",source:"startup",session_id:"s-9",cwd:$c}' | run)
+check "startup SessionStart: names an earlier session's open contract, points to /is-done" 'ctx "$out" | grep -qF "Open definition of done from an earlier session in this project: $dcdir/s-1.md (3 criteria open)" && ctx "$out" | grep -qF "/is-done"'
+contract_fixture done > "$dcdir/s-1.md"
+out=$(jq -nc --arg c "$dcp" '{hook_event_name:"SessionStart",source:"compact",session_id:"s-1",cwd:$c}' | run)
+check "compact SessionStart: a closed contract adds nothing" '! ctx "$out" | grep -qF "Definition of done"'
+out=$(jq -nc --arg c "$dcp" '{hook_event_name:"SessionStart",source:"startup",session_id:"s-9",cwd:$c}' | run)
+check "startup SessionStart: a closed contract adds nothing" '! ctx "$out" | grep -qF "definition of done"'
+# The gate reads the session's contract by its id ("g" in gate()): an open criterion's
+# command must run after the last edit; a waived one is skipped; no transcript naming needed.
+contract_fixture open > "$dcdir/g.md"
+{ u "go"; be "$dcp/sub/app.js"; say "Done."; } > "$eg/d1.jsonl"
+out=$(gate "$eg/d1.jsonl")
+check "gate: contract command not run after the edit -> block naming the criterion" 'blocks "$out" && jq -r .reason <<<"$out" | grep -qF "Contract \"Done means\": C2" && jq -r .reason <<<"$out" | grep -qF "npx playwright test mobile.spec.js"'
+check "gate: a waived criterion is not enforced" '! jq -r .reason <<<"$out" | grep -qF "lighthouse"'
+{ u "go"; be "$dcp/sub/app.js"; tc Bash "bash tests/run.sh"; tc Bash "npx playwright test mobile.spec.js"; tc Bash "gh pr view 41"; say "Done."; } > "$eg/d2.jsonl"
+check "gate: every open contract command ran after the edit -> allowed" '[ -z "$(gate "$eg/d2.jsonl")" ]'
+mv "$dcdir/g.md" "$dcdir/other.md"
+check "gate: another session's contract is ignored" '[ -z "$(gate "$eg/d1.jsonl")" ]'
+rm -f "$dcdir/other.md" "$dcdir/s-1.md"
+# The prompts and the helper must agree.
+for c in define-done is-done done; do
+  check "/$c: uses done-contract.sh and passes \$ARGUMENTS" "grep -qF 'hooks/harnessoperator/done-contract.sh' \"$CMDS/$c.md\" && grep -qF '\$ARGUMENTS' \"$CMDS/$c.md\""
+done
+check "/define-done: its format block is the grammar the helper parses" "grep -qF -- '- [ ] C1 · <agent|user|external> · <step> ·' \"$CMDS/define-done.md\" && grep -qF '## Done means' \"$CMDS/define-done.md\" && grep -qF -- '- status: open' \"$CMDS/define-done.md\""
+check "/define-done: at most three questions, never strengthens the goal" "grep -qF 'At most three questions' \"$CMDS/define-done.md\" && grep -qF 'Never strengthen it' \"$CMDS/define-done.md\""
+check "/is-done: measures only, stops after the report" "grep -qF 'This command measures' \"$CMDS/is-done.md\" && grep -qF 'Stop after the report' \"$CMDS/is-done.md\""
+check "/done: only the user runs it; force/waive/drop recorded; never 'done' with gaps" "grep -qF 'disable-model-invocation: true' \"$CMDS/done.md\" && grep -qF 'force:' \"$CMDS/done.md\" && grep -qF 'waive C<n>:' \"$CMDS/done.md\" && grep -qF 'drop:' \"$CMDS/done.md\" && grep -qF 'Never call it done' \"$CMDS/done.md\""
 
 # --- /doctor finds, /cure fixes -------------------------------------------------------
 # A real install in its own home; each case breaks one thing, doctor must name it with the
