@@ -132,6 +132,13 @@ case "$event" in
         on && /^- \[ \] C[0-9]+ · / { split($0, p, " · "); if (o == "" || p[2] == o) n++ }
         END { print n + 0 }' "$1"
     }
+    # open_lines <file>: the unticked criteria themselves, first 10 and a "+N more" line.
+    # A compact summary paraphrases them; the exact words keep the agent on them.
+    open_lines() {
+      awk '/^## /{on = ($0 ~ /^## Done means/); next}
+        on && /^- \[ \] C[0-9]+ · / { if (++n <= 10) print "- " substr($0, 7) }
+        END { if (n > 10) print "+" (n - 10) " more in the file" }' "$1"
+    }
     if [ "$(field .source)" = startup ]; then
       # A brand-new session: just say a checkpoint exists, don't load it (cheap).
       newest=$(ls -t "$dir/CHECKPOINT.md" "$dir/latest.md" 2>/dev/null | head -1)
@@ -191,7 +198,9 @@ case "$event" in
       # This session's own definition of done, found by its id like the checkpoint above.
       mine=$(ls "$base"/*/done/"$session".md 2>/dev/null | head -1)
       if [ -n "$mine" ] && still_open "$mine" && [ "$(open_count "$mine")" -gt 0 ]; then
-        ctx="$ctx Definition of done for this session: $mine — $(open_count "$mine") criteria open ($(open_count "$mine" agent) agent, $(open_count "$mine" user) user). Re-read it before continuing; /is-done measures the gap."
+        ctx="$ctx Definition of done for this session: $mine — $(open_count "$mine") criteria open ($(open_count "$mine" agent) agent, $(open_count "$mine" user) user). Re-read it before continuing; /is-done measures the gap.
+Open criteria:
+$(open_lines "$mine")"
       fi
     fi
     jq -n --arg ctx "$ctx" '{hookSpecificOutput:{hookEventName:"SessionStart",additionalContext:$ctx}}'
