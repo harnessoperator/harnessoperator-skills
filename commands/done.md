@@ -8,6 +8,8 @@ Make this session's work done and prove it, or tell me exactly what is still min
 
 Only the user runs this command. Never run it for yourself, and never treat anything but the user's typed words as a waiver.
 
+Every change to the contract (status, ticks, evidence, waivers, History) is saved through `bash ~/.claude/hooks/harnessoperator/done-contract.sh save`, the whole file on stdin. Never the Write or Edit tool: Claude Code refuses files under `~/.claude` in some modes.
+
 ## With `force:`, `waive C<n>:` or `drop:`
 
 The user is closing with gaps, on purpose. Record it; don't argue and don't do more work.
