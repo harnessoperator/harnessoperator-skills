@@ -581,6 +581,12 @@ rm -f "$dcdir"/s-5-*.md
 jq -nc --arg c "$dcp" --arg m "$full_u" '{hook_event_name:"PostCompact",trigger:"auto",session_id:"s-1",cwd:$c,compact_summary:$m}' | run >/dev/null
 out=$(jq -nc --arg c "$dcp" '{hook_event_name:"SessionStart",source:"compact",session_id:"s-1",cwd:$c}' | run)
 check "compact SessionStart: names this session's contract and its open counts" 'ctx "$out" | grep -qF "Definition of done for this session: $dcdir/s-1.md — 3 criteria open (1 agent, 1 user)"'
+check "compact SessionStart: re-prints the open criteria word for word, not offers" 'ctx "$out" | grep -qxF -- "- C2 · agent · checked · command — no page scrolls sideways at 360 px" && ctx "$out" | grep -qxF -- "- C5 · external · live · url — the store approves the listing" && ! ctx "$out" | grep -qE "C(1|3|9) "'
+# Twelve open criteria: the first ten are printed, the rest are counted.
+{ contract_fixture open | sed -n '/^## Done means/q;p'; echo "## Done means"; for i in $(seq 1 12); do echo "- [ ] C$i · agent · checked · file — item $i"; done; } > "$dcdir/s-1.md"
+out=$(jq -nc --arg c "$dcp" '{hook_event_name:"SessionStart",source:"compact",session_id:"s-1",cwd:$c}' | run)
+check "compact SessionStart: caps the re-print at 10 with a +N more line" 'ctx "$out" | grep -qxF -- "- C10 · agent · checked · file — item 10" && ! ctx "$out" | grep -qF "item 11" && ctx "$out" | grep -qxF "+2 more in the file"'
+contract_fixture open > "$dcdir/s-1.md"
 out=$(jq -nc --arg c "$dcp" '{hook_event_name:"SessionStart",source:"compact",session_id:"s-9",cwd:$c}' | run)
 check "compact SessionStart: another session's contract is not claimed" '! ctx "$out" | grep -qF "Definition of done for this session"'
 out=$(jq -nc --arg c "$dcp" '{hook_event_name:"SessionStart",source:"startup",session_id:"s-9",cwd:$c}' | run)

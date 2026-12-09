@@ -4,8 +4,8 @@
 
 - **`/define-done`, `/is-done`, `/done`: one definition of done per session, measured and closed.** `/define-done <goal>` turns a sentence into checkable criteria, each with an owner (`agent`, `user`, `external`), a check and a step on the ladder `agreed → built → checked → integrated → live → proven → closed`; it asks at most three questions, each with a default. `/is-done` runs every check now, writes the evidence into the definition and stops with the agent's next steps and the user's moves. `/done` does the agent's part, proves every criterion again and closes the records; it never says "done" with a gap, and `force:`, `waive C<n>:` and `drop:` close with the user's reason on record. The definition lives at `~/.claude/checkpoints/<project>/done/<session-id>.md`, written through `scripts/done-contract.sh`.
   - The evidence gate holds "done" to the commands of this session's open criteria (waived ones are skipped), as it already does for the brief.
-  - After a compaction, the session is pointed back at its definition with its open count. A new session is told when an earlier one left a definition open in the same project, and picks it up only on the user's yes.
-  - 30 new tests (249 in all).
+  - After a compaction, the session is pointed back at its definition with its open count and the open criteria word for word (first 10, then "+N more"). A new session is told when an earlier one left a definition open in the same project, and picks it up only on the user's yes.
+  - 32 new tests (251 in all).
   - The commands write the definition only through `done-contract.sh save` (whole file on stdin, refused unless it looks like a contract, replaced by rename) and `archive done|dropped`: the first real run showed Claude Code refusing its Write tool under `~/.claude` in a headless session. `others` skips a definition this session picked up (same `id`).
 
 ## 0.2.0 — 2026-11-25
