@@ -562,10 +562,20 @@ contract_fixture open > "$dcdir/s-1.md"
 dco=$(dc open)
 check "done-contract: open lists only unticked criteria in Done means" '[ "$(printf "%s\n" "$dco" | grep -c "^- \[ \] C")" = 3 ] && ! grep -qE "C(1|3|9) " <<<"$dco"'
 check "done-contract: open counts per owner" 'grep -qF "open: 1 agent, 1 user, 1 external" <<<"$dco"'
-contract_fixture open > "$dcdir/s-2.md"; contract_fixture done > "$dcdir/s-3.md"
+contract_fixture open | sed 's/^- id: .*/- id: 0000aaaa1111/' > "$dcdir/s-2.md"; contract_fixture done > "$dcdir/s-3.md"
 check "done-contract: others lists another session's open contract, not a closed one, not its own" '[ "$(dc others)" = "$dcdir/s-2.md" ]'
+contract_fixture open > "$dcdir/s-4.md"
+check "done-contract: others skips a contract this session picked up (same id)" '[ "$(dc others)" = "$dcdir/s-2.md" ]'
+rm "$dcdir/s-4.md"
 check "done-contract: unknown subcommand -> usage, rc!=0" '! dc bogus >/dev/null 2>&1'
 rm "$dcdir/s-2.md" "$dcdir/s-3.md"
+# save/archive: the commands write the contract through the script, because Claude Code's
+# Write tool refuses ~/.claude paths in headless sessions (found in the first real run).
+check "done-contract: save writes stdin as this session's contract" 'SID=s-5 dc save < <(contract_fixture open) | grep -qF "saved: $dcdir/s-5.md" && cmp -s "$dcdir/s-5.md" <(contract_fixture open)'
+check "done-contract: save refuses input that is not a contract and keeps the old file" '! printf "oops\n" | SID=s-5 dc save 2>/dev/null && cmp -s "$dcdir/s-5.md" <(contract_fixture open) && ! ls "$dcdir"/*.tmp.* >/dev/null 2>&1'
+check "done-contract: archive moves it aside with the status set" 'SID=s-5 dc archive dropped | grep -q "archived: $dcdir/s-5-" && [ ! -f "$dcdir/s-5.md" ] && grep -q "^- status: dropped" "$dcdir"/s-5-*.md'
+check "done-contract: archive refuses a status other than done or dropped" '! SID=s-5 dc archive open >/dev/null 2>&1'
+rm -f "$dcdir"/s-5-*.md
 # SessionStart: after a compaction, the session's own contract is named with its counts;
 # at startup, an open contract of an earlier session is named, never taken over.
 jq -nc --arg c "$dcp" --arg m "$full_u" '{hook_event_name:"PostCompact",trigger:"auto",session_id:"s-1",cwd:$c,compact_summary:$m}' | run >/dev/null

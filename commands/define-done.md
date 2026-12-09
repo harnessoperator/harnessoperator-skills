@@ -9,11 +9,11 @@ Run every command from the session's working directory. In an umbrella folder (n
 
 ## 1. Find the contract
 
-`bash ~/.claude/hooks/harnessoperator/done-contract.sh path` prints this session's contract file. `… open` lists its open criteria.
+`bash ~/.claude/hooks/harnessoperator/done-contract.sh path` prints this session's contract file. `… open` lists its open criteria. Every write to the contract goes through the same script: `… save` takes the whole file on stdin (`bash ~/.claude/hooks/harnessoperator/done-contract.sh save <<'EOF'` … `EOF`). Never the Write or Edit tool: Claude Code refuses files under `~/.claude` in some modes.
 
 - **No goal given, a contract exists:** show it with its path and stop.
 - **No goal given, none exists:** take the goal from the user's requests in this conversation, quoted, and continue. Nothing to take it from: ask for it in one line and stop. A session may run without a definition; this is how it gets one later.
-- **A goal given, a contract already open:** if the argument starts with "also" or "+", add criteria to it. Otherwise ask one line: replace the open one, or add to it? On replace, move the old file aside as `<name>-$(date +%F_%H%M%S).md` with its status set to `dropped`, or `done` if every criterion was met.
+- **A goal given, a contract already open:** if the argument starts with "also" or "+", add criteria to it. Otherwise ask one line: replace the open one, or add to it? On replace, run `… archive dropped` (or `… archive done` if every criterion was met): it moves the old file aside with that status.
 - **A `BRIEF.md` written in this conversation** (`/brief`): lift its "Done means", scope and assumptions instead of working them out again. The brief is the whole recipe; this definition is only the result it must reach and how it is judged.
 
 ## 2. Look before you write
@@ -47,7 +47,7 @@ At most three questions, in one message, each with the default you would pick. E
 
 ## 5. Write it
 
-Write the file `path` printed, in exactly this shape. Hooks read it.
+Save it with `… save`, in exactly this shape. Hooks read it.
 
 ```
 # Done — <project> — <YYYY-MM-DD HH:MM>

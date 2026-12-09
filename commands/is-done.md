@@ -9,10 +9,10 @@ This command measures. It changes no project file, pushes nothing and deploys no
 
 ## 1. Find the contract
 
-`bash ~/.claude/hooks/harnessoperator/done-contract.sh path`, from the session's working directory (umbrella rule as in `/checkpoint`).
+`bash ~/.claude/hooks/harnessoperator/done-contract.sh path`, from the session's working directory (umbrella rule as in `/checkpoint`). Every write to the contract goes through the same script: `… save` takes the whole file on stdin (`bash ~/.claude/hooks/harnessoperator/done-contract.sh save <<'EOF'` … `EOF`). Never the Write or Edit tool: Claude Code refuses files under `~/.claude` in some modes.
 
 - **It exists:** use it.
-- **It doesn't, but another session left an open one here** (`… others`): show its goal and ask one line, "Pick this up?" On yes, copy it to this session's path, add `- continues: <old session>` to the header, set the old file's status to `moved`, and keep its `id`. A contract is never picked up without that yes.
+- **It doesn't, but another session left an open one here** (`… others`): show its goal and ask one line, "Pick this up?" On yes, save a copy as this session's contract with `- continues: <old session>` added to the header, keeping its `id`; the old file is then no longer listed as open. A contract is never picked up without that yes.
 - **Nothing:** read `~/.claude/commands/define-done.md` and follow its steps 2, 3 and 5 on the user's requests in this conversation, with `agreed: inferred`. Show the inferred definition above the report and ask the user to confirm or correct it. Still run the report against it.
 
 ## 2. Check every criterion now
@@ -23,7 +23,7 @@ For each line under "Done means", in ladder order:
 - A check that cannot run yet (live, before the merge) is `unknown`, with what it waits for. A check you could not run is `unknown`, never `met`.
 - A `user` criterion: check what can be seen (is the PR merged?), and don't do the user's part.
 
-Then write the result into the contract: `[x]` or `[ ]`, plus one line under the criterion:
+Then save the result into the contract: `[x]` or `[ ]`, plus one line under the criterion:
 `  - evidence: <YYYY-MM-DD HH:MM> <short HEAD sha> — <quoted result, file path or status>`
 
 ## 3. Report
