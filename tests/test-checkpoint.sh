@@ -605,8 +605,21 @@ check "gate: contract command not run after the edit -> block naming the criteri
 check "gate: a waived criterion is not enforced" '! jq -r .reason <<<"$out" | grep -qF "lighthouse"'
 { u "go"; be "$dcp/sub/app.js"; tc Bash "bash tests/run.sh"; tc Bash "npx playwright test mobile.spec.js"; tc Bash "gh pr view 41"; say "Done."; } > "$eg/d2.jsonl"
 check "gate: every open contract command ran after the edit -> allowed" '[ -z "$(gate "$eg/d2.jsonl")" ]'
+# v3 records-only (D49): a done claim over open criteria is written to gate.jsonl and never
+# changes the answer; a closed definition, or a reply that claims nothing, writes nothing.
+rm -f "$dcdir/gate.jsonl"
+{ u "go"; tc Bash "ls"; say "Done."; } > "$eg/v1.jsonl"
+check "v3 gate: done claim over open criteria -> recorded, not blocked" '[ -z "$(gate "$eg/v1.jsonl")" ] && [ "$(jq -c "[.claim, .open, .edited, .mode]" "$dcdir/gate.jsonl")" = "[\"Done\",[\"C2\",\"C4\",\"C5\"],false,\"record\"]" ]'
+{ u "go"; tc Bash "ls"; say "The worker is still not deployed."; } > "$eg/v2.jsonl"
+gate "$eg/v2.jsonl" >/dev/null
+check "v3 gate: a reply that claims nothing records nothing" '[ "$(wc -l < "$dcdir/gate.jsonl" | tr -d " ")" = 1 ]'
+contract_fixture done > "$dcdir/g.md"
+gate "$eg/v1.jsonl" >/dev/null
+check "v3 gate: a closed definition records nothing" '[ "$(wc -l < "$dcdir/gate.jsonl" | tr -d " ")" = 1 ]'
+rm -f "$dcdir/gate.jsonl"
 mv "$dcdir/g.md" "$dcdir/other.md"
 check "gate: another session's contract is ignored" '[ -z "$(gate "$eg/d1.jsonl")" ]'
+check "v3 gate: another session's contract records nothing" '[ ! -e "$dcdir/gate.jsonl" ]'
 rm -f "$dcdir/other.md" "$dcdir/s-1.md"
 # The prompts and the helper must agree.
 for c in define-done is-done done; do

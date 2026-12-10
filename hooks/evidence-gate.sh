@@ -130,8 +130,11 @@ done_means() {   # label, items (one per line) -> adds each unrun backticked com
   done <<<"$items"
   set +f
 }
-if [ "$last_edit" -gt 0 ] && printf '%s\n' "$prose" |
-   grep -qiE '^[[:space:]]*(ok|done)\b|\b(task|work|it|everything|all) (is )?(now )?(done|complete|finished)\b|\bdone means\b|\b(implemented|completed)\b'; then
+done_claim=$(printf '%s\n' "$prose" |
+  grep -oiE '^[[:space:]]*(ok|done)\b|\b(task|work|it|everything|all) (is )?(now )?(done|complete|finished)\b|\bdone means\b|\b(implemented|completed)\b' | head -1 | sed -E 's/^[[:space:]]+//')
+sid=$(field .session_id); sid=${sid//[^A-Za-z0-9_-]/}
+contract=$( [ -n "$sid" ] && ls "$HOME"/.claude/checkpoints/*/done/"$sid".md 2>/dev/null | head -1)
+if [ "$last_edit" -gt 0 ] && [ -n "$done_claim" ]; then
   last_path=$(printf '%s\n' "$tools" | sed -n "${last_edit}p" | cut -f3)
   e=$(dirname "$last_path"); while [ ! -d "$e" ] && [ "$e" != / ]; do e=$(dirname "$e"); done
   root=$(git -C "$e" rev-parse --show-toplevel 2>/dev/null) || root=$(cd "$e" 2>/dev/null && pwd -P)
@@ -139,8 +142,6 @@ if [ "$last_edit" -gt 0 ] && printf '%s\n' "$prose" |
   if [ -n "$root" ] && [ -f "$brief" ] && grep -qF -- "$brief" "$transcript"; then
     done_means Brief "$(awk '/^## /{on = ($0 ~ /^## Done means/); next} on && /^[[:space:]]*- /' "$brief")"
   fi
-  sid=$(field .session_id); sid=${sid//[^A-Za-z0-9_-]/}
-  contract=$( [ -n "$sid" ] && ls "$HOME"/.claude/checkpoints/*/done/"$sid".md 2>/dev/null | head -1)
   if [ -n "$contract" ]; then
     # One item per criterion: its line joined with its check line, so the command and
     # the criterion it proves are reported together.
@@ -148,6 +149,18 @@ if [ "$last_edit" -gt 0 ] && printf '%s\n' "$prose" |
       on && /^- \[/ { skip = ($0 ~ /^- \[-\]/); item = $0; next }
       on && /^[[:space:]]+- check:/ && !skip { print item " " $0 }' "$contract")"
   fi
+fi
+
+# v3 done gate, records-only (D49): a reply that calls the work done while this session's
+# open definition still has unticked criteria is what the gate will refuse once a session
+# opts in. For its first week it only writes the case down, beside the definition, so the
+# false positives ("OK" after a side question) can be counted before anyone is blocked.
+# Nothing here changes the hook's answer.
+if [ -n "$done_claim" ] && [ -n "$contract" ] && grep -qE '^- status:[[:space:]]*open\b' "$contract"; then
+  open_ids=$(awk '/^## /{on = ($0 ~ /^## Done means/); next} on && /^- \[ \]/ {print $4}' "$contract" | paste -sd, -)
+  [ -n "$open_ids" ] && jq -nc --arg at "$(date -u +%FT%TZ)" --arg s "$sid" --arg c "$done_claim" --arg o "$open_ids" \
+    --argjson e "$last_edit" '{at: $at, session: $s, claim: $c, open: ($o | split(",")), edited: ($e > 0), mode: "record"}' \
+    >> "$(dirname "$contract")/gate.jsonl" 2>/dev/null
 fi
 
 [ -z "$missing" ] && exit 0
