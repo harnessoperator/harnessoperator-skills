@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 — 2026-12-10
+
+**One definition of done per session.** New since 0.2.0: `/define-done`, `/is-done` and `/done` write down what done means as checks with owners, measure it, and close it only when every check passes; the evidence gate holds "done" to those checks and, for one week, records the replies that would have been refused. Thirteen commands and three hooks in all, still only bash and jq. 255 tests, CI on Ubuntu and macOS (now on the `macos-15-intel` runner, since GitHub stopped giving `macos-latest` jobs a runner on 2026-12-08).
 
 - **Done gate v3, records-only week.** The evidence gate notes every reply that calls the work done while this session's open definition still has unticked criteria, in `done/gate.jsonl` beside the definition (claim, open criteria, whether code was edited). Nothing is blocked; the week's lines show how often "done" or "OK" would have been refused before blocking ships as a per-session opt-in. 4 new tests (255 in all).
 - **`/define-done`, `/is-done`, `/done`: one definition of done per session, measured and closed.** `/define-done <goal>` turns a sentence into checkable criteria, each with an owner (`agent`, `user`, `external`), a check and a step on the ladder `agreed → built → checked → integrated → live → proven → closed`; it asks at most three questions, each with a default. `/is-done` runs every check now, writes the evidence into the definition and stops with the agent's next steps and the user's moves. `/done` does the agent's part, proves every criterion again and closes the records; it never says "done" with a gap, and `force:`, `waive C<n>:` and `drop:` close with the user's reason on record. The definition lives at `~/.claude/checkpoints/<project>/done/<session-id>.md`, written through `scripts/done-contract.sh`.
