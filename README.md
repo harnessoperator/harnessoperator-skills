@@ -4,7 +4,7 @@
 These skills make it remember, agree and prove.</strong></p>
 
 **What this is:** add-ons for [Claude Code](https://docs.claude.com/en/docs/claude-code)
-that fix the ways long agent sessions go wrong. They include 10 slash commands and 3 hooks
+that fix the ways long agent sessions go wrong. They include 13 slash commands and 3 hooks
 that run on their own. You install them with one script. They need only `bash` and `jq`,
 and nothing leaves your machine.
 
@@ -552,8 +552,8 @@ problem.
 ./uninstall.sh
 ```
 
-This removes the hook entries (other hooks are kept), the hook script, the compact
-instructions block, and the two commands, as long as you haven't edited them. Your
+This removes the hook entries (other hooks are kept), the hook and helper scripts, the
+compact instructions block, and every command you haven't edited (an edited one is kept). Your
 checkpoints stay in `~/.claude/checkpoints/`; delete that folder to remove them too.
 
 ## Troubleshooting
