@@ -7,7 +7,7 @@ This is the long-form companion to the [README](../README.md): what every skill 
 eight situations where they change the outcome, and why they are worth running if you
 operate AI coding agents all day. Install and configuration details stay in the README.
 
-13 commands · 3 hooks · 251 black-box tests · CI on Ubuntu and macOS · needs only bash and jq
+13 commands · 3 hooks · 255 black-box tests · CI on Ubuntu and macOS · needs only bash and jq
 
 ---
 
@@ -175,6 +175,11 @@ last code edit.
 - One nudge, never a loop. The agent proves the claim, marks it UNVERIFIED, or names the
   earlier turn that proved it.
 - Replayed over 408 real turns, it blocked 4, all of them claims made from memory.
+- **Done gate, records only (v3, first week).** When a reply calls the work done while this
+  session's open definition of done still has unticked criteria, the gate writes one line to
+  `done/gate.jsonl` beside the definition: the words that claimed it, the open criteria and
+  whether the turn edited code. It blocks nothing yet. After a week of these lines, blocking
+  comes as an opt-in per session.
 
 **What's different:** "verify before you claim" stops being a hope written in CLAUDE.md
 and becomes a check that runs every time.
@@ -407,7 +412,7 @@ over, with files, hooks and checks instead of reminders.
 - **Tuned on real sessions.** The evidence gate was replayed over 408 real turns before it
   shipped. Each false alarm it raised in live use became a regression test.
 - **No dependencies.** bash, jq and git. It runs on macOS's stock bash 3.2 and on Linux,
-  with 251 black-box tests on both in CI. Installing twice changes nothing, and uninstall
+  with 255 black-box tests on both in CI. Installing twice changes nothing, and uninstall
   removes it all.
 
 ## Install
