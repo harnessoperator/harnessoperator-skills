@@ -9,6 +9,8 @@ Try this, and aim far past what was asked: $ARGUMENTS
 
 If it's empty, ask in one line what to try and stop.
 
+**Full power first.** This command is meant to run on the strongest model at the highest effort level. Its front matter asks for both, but not every client honours that. If you have a tool that reads and sets this session's own model and effort (the desktop app has one), check them before step 1 and raise each one that is below the top; the app may ask the user to confirm. A refusal or no such tool is fine: say in one line what you are running on, and carry on.
+
 This command exists because your defaults are careful: the smallest change, the familiar pattern, the answer that can't be criticized. That is right for most work and wrong here. The user typed `/try` to see what happens when you don't hold back. A result they could have predicted is a failed try, however correct it is. Think as long and as deeply as this session allows.
 
 ## What you break, and what you keep
