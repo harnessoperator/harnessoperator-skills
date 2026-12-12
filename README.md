@@ -51,7 +51,7 @@ keep the state on disk instead.
 | Skill | What it does | How it runs |
 |---|---|---|
 | **`/swarm N`** | Splits a task across N subagents with a fixed model mix and a reviewer who checks their output. | You type it |
-| **`/try <idea>`** | The big swing: skips the sensible answer, goes to the bottom of the subject and builds the version that makes people stop and look. In a sandbox, on the best model, with an honest "real or not" report. | You type it |
+| **`/try <idea>`** | The big swing: skips the sensible answer, goes to the bottom of the subject and builds the version that makes people stop and look. Always a subagent on the best model at the highest effort, in its own worktree, with an honest "real or not" report. | You type it |
 | **`/context-audit`** | Measures everything loaded before your first message and finds contradictions, duplicates and stale rules. It fixes them only with your OK. | You type it |
 | **`/doctor`** | Checks that every hook, setting and command is installed, wired and working, and names the fix for each problem. | You type it |
 | **`/cure`** | Applies `/doctor`'s fixes. Safe ones run on their own; the rest need your OK. Then it checks again. | You type it |
@@ -74,7 +74,7 @@ mid-task    /define-done works on phones  what "done" means here, as checks with
 you decide  /decision                 settled, and every later session knows it
 it worked   /distill ~/code/shop-site the hard-won way of doing it becomes a skill for the next one
 big job     /swarm 6 audit billing    six agents, the right models, one reviewer
-be bold     /try a pricing page people screenshot   the version nobody asked for, in a sandbox
+be bold     /try a pricing page people screenshot   the version nobody asked for, in its own worktree
 weekly      /doctor  →  /cure         is everything still working? fix what isn't
 ```
 
@@ -240,16 +240,16 @@ is possible.
   checks, upside down, stolen from another field, alive, all of it, the one it would build
   unreviewed), then the one with the biggest reaction that can be made real. It names
   **the moment**: what a person sees in thirty seconds that makes them say "wait, what?".
-- **Builds it for real,** moment first, in a new worktree or folder, so nothing that
-  exists is touched. `here` in the arguments builds in place.
+- **Always a subagent, always a worktree.** Your session only launches it. The try runs
+  in a subagent on the strongest model at the highest effort, in a git worktree of its
+  own, so nothing that exists is touched and nothing is merged.
+- **Builds it for real,** moment first. Your session then opens the result itself before
+  it passes the report on.
 - **Breaks style rules, keeps safety rules.** Smallest diff, house patterns, literal scope
   and "no new dependency" are suspended. Your data, secrets, and anything that publishes,
   sends, deploys, merges, spends or deletes are not.
 - **Reports honestly:** the moment, what is real and what is stubbed, each rule it broke on
   purpose, the boring answer it refused, and the one command that throws it all away.
-
-It runs on the strongest model with the most thinking (`model: fable`, `effort: max` in
-the command's front matter; change those two lines to use another).
 
 ### `/context-audit`: what every session reads before you type
 

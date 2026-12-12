@@ -267,8 +267,9 @@ up improves every later session, not just one.
 
 The one skill that asks for less caution. It names the sensible answer and refuses it,
 studies the subject until it finds something surprising, picks the boldest direction it
-can make real, and builds that in a sandbox, starting with the thirty-second moment that
-makes someone stop and look.
+can make real, and builds that, starting with the thirty-second moment that makes
+someone stop and look. It always runs as a subagent on the strongest model at the highest
+effort, in a git worktree of its own.
 
 - Style rules are suspended: smallest diff, house patterns, literal scope.
 - Safety rules are not: your existing work, secrets, and anything that publishes, deploys,
@@ -278,7 +279,7 @@ makes someone stop and look.
 
 **What's different:** "be creative" in a prompt gets a slightly nicer version of the usual
 answer. `/try` forbids the usual answer, demands a moment you can see, and keeps the risk
-inside a sandbox, so being bold costs you nothing.
+inside a worktree, so being bold costs you nothing.
 
 ### Maintain: find what's broken, then fix it
 
