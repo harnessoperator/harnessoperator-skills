@@ -738,6 +738,10 @@ done
 check "/checkpoint writes \$d/CHECKPOINT.md under ~/.claude/checkpoints" "grep -qF '\$d/CHECKPOINT.md' \"$CMDS/checkpoint.md\" && grep -qF 'd=~/.claude/checkpoints/' \"$CMDS/checkpoint.md\""
 check "/checkpoint carries forward the previous checkpoint" "grep -qi 'carry forward' \"$CMDS/checkpoint.md\""
 check "/summary reads both CHECKPOINT.md and latest.md" "grep -q 'CHECKPOINT.md' \"$CMDS/summary.md\" && grep -q 'latest.md' \"$CMDS/summary.md\""
+# /try loosens style and scope, never safety: these lines are what keeps it from being a licence.
+check "/try passes \$ARGUMENTS and always starts a subagent: strongest model, highest effort, own worktree, never a fork" "grep -qF '\$ARGUMENTS' \"$CMDS/try.md\" && grep -q 'model: .fable.' \"$CMDS/try.md\" && grep -q 'effort: .max.' \"$CMDS/try.md\" && grep -q 'isolation: .worktree.' \"$CMDS/try.md\" && grep -q 'Never .subagent_type: .fork' \"$CMDS/try.md\""
+check "/try builds in its own worktree and never merges, deploys, publishes or sends" "grep -qF 'Stay in your worktree' \"$CMDS/try.md\" && grep -qF 'Never merge it into the user' \"$CMDS/try.md\" && grep -qF 'Never merge, deploy, publish or send' \"$CMDS/try.md\" && grep -qF 'Never suspended' \"$CMDS/try.md\""
+check "/try refuses the boring answer and reports what is real and what is not" "grep -qF 'Name the boring answer, then refuse it' \"$CMDS/try.md\" && grep -qF 'Real or not' \"$CMDS/try.md\""
 # /swarm: every row of the mix table must match the formula printed above it.
 swarm_ok=1; swarm_rows=0
 while IFS='|' read -r _ n s o f _; do

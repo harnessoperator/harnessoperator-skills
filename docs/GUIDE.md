@@ -7,7 +7,7 @@ This is the long-form companion to the [README](../README.md): what every skill 
 eight situations where they change the outcome, and why they are worth running if you
 operate AI coding agents all day. Install and configuration details stay in the README.
 
-14 commands · 3 hooks · 271 black-box tests · CI on Ubuntu and macOS · needs only bash and jq
+15 commands · 3 hooks · 274 black-box tests · CI on Ubuntu and macOS · needs only bash and jq
 
 ---
 
@@ -263,6 +263,24 @@ index, hook output, skill listings, MCP instructions.
 **What's different:** these files are read at the start of every session. Cleaning them
 up improves every later session, not just one.
 
+#### `/try <idea>`
+
+The one skill that asks for less caution. It names the sensible answer and refuses it,
+studies the subject until it finds something surprising, picks the boldest direction it
+can make real, and builds that, starting with the thirty-second moment that makes
+someone stop and look. It always runs as a subagent on the strongest model at the highest
+effort, in a git worktree of its own.
+
+- Style rules are suspended: smallest diff, house patterns, literal scope.
+- Safety rules are not: your existing work, secrets, and anything that publishes, deploys,
+  merges, spends or deletes.
+- The report says what is real, what is stubbed, which rules it broke on purpose, and how
+  to throw the result away.
+
+**What's different:** "be creative" in a prompt gets a slightly nicer version of the usual
+answer. `/try` forbids the usual answer, demands a moment you can see, and keeps the risk
+inside a worktree, so being bold costs you nothing.
+
 ### Maintain: find what's broken, then fix it
 
 #### `/doctor` then `/cure`
@@ -430,7 +448,7 @@ over, with files, hooks and checks instead of reminders.
 - **Tuned on real sessions.** The evidence gate was replayed over 408 real turns before it
   shipped. Each false alarm it raised in live use became a regression test.
 - **No dependencies.** bash, jq and git. It runs on macOS's stock bash 3.2 and on Linux,
-  with 271 black-box tests on both in CI. Installing twice changes nothing, and uninstall
+  with 274 black-box tests on both in CI. Installing twice changes nothing, and uninstall
   removes it all.
 
 ## Install

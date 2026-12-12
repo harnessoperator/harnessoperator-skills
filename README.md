@@ -4,7 +4,7 @@
 These skills make it remember, agree and prove.</strong></p>
 
 **What this is:** add-ons for [Claude Code](https://docs.claude.com/en/docs/claude-code)
-that fix the ways long agent sessions go wrong. They include 14 slash commands and 3 hooks
+that fix the ways long agent sessions go wrong. They include 15 slash commands and 3 hooks
 that run on their own. You install them with one script. They need only `bash` and `jq`,
 and nothing leaves your machine.
 
@@ -51,6 +51,7 @@ keep the state on disk instead.
 | Skill | What it does | How it runs |
 |---|---|---|
 | **`/swarm N`** | Splits a task across N subagents with a fixed model mix and a reviewer who checks their output. | You type it |
+| **`/try <idea>`** | The big swing: skips the sensible answer, goes to the bottom of the subject and builds the version that makes people stop and look. Always a subagent on the best model at the highest effort, in its own worktree, with an honest "real or not" report. | You type it |
 | **`/context-audit`** | Measures everything loaded before your first message and finds contradictions, duplicates and stale rules. It fixes them only with your OK. | You type it |
 | **`/doctor`** | Checks that every hook, setting and command is installed, wired and working, and names the fix for each problem. | You type it |
 | **`/cure`** | Applies `/doctor`'s fixes. Safe ones run on their own; the rest need your OK. Then it checks again. | You type it |
@@ -73,6 +74,7 @@ mid-task    /define-done works on phones  what "done" means here, as checks with
 you decide  /decision                 settled, and every later session knows it
 it worked   /distill ~/code/shop-site the hard-won way of doing it becomes a skill for the next one
 big job     /swarm 6 audit billing    six agents, the right models, one reviewer
+be bold     /try a pricing page people screenshot   the version nobody asked for, in its own worktree
 weekly      /doctor  →  /cure         is everything still working? fix what isn't
 ```
 
@@ -114,7 +116,7 @@ own entries, and backs up every file it changes first
 
 | Installs | To |
 |---|---|
-| `commands/checkpoint.md`, `commands/summary.md`, `commands/swarm.md`, `commands/context-audit.md`, `commands/compact-check.md`, `commands/lesson.md`, `commands/distill.md`, `commands/decision.md`, `commands/brief.md`, `commands/doctor.md`, `commands/cure.md`, `commands/define-done.md`, `commands/is-done.md`, `commands/done.md` | `~/.claude/commands/` |
+| `commands/checkpoint.md`, `commands/summary.md`, `commands/swarm.md`, `commands/context-audit.md`, `commands/compact-check.md`, `commands/lesson.md`, `commands/distill.md`, `commands/try.md`, `commands/decision.md`, `commands/brief.md`, `commands/doctor.md`, `commands/cure.md`, `commands/define-done.md`, `commands/is-done.md`, `commands/done.md` | `~/.claude/commands/` |
 | `hooks/checkpoint.sh` | `~/.claude/hooks/harnessoperator/checkpoint.sh` |
 | `hooks/evidence-gate.sh` | `~/.claude/hooks/harnessoperator/evidence-gate.sh` |
 | `hooks/brief-guard.sh` | `~/.claude/hooks/harnessoperator/brief-guard.sh` |
@@ -218,6 +220,36 @@ and a test keeps it in step with the formula.
   reports and changed paths, never the orchestrator's conclusions.
 - If the task has fewer real pieces than N, it uses fewer agents and says why. It
   never invents busywork.
+
+### `/try`: the big swing
+
+Every other skill here makes the agent more careful. `/try` is the one that tells it not
+to be. An agent's defaults are the smallest change, the familiar pattern and the answer
+nobody can criticize, which is right for most work and useless when you want to see what
+is possible.
+
+```
+/try an onboarding that teaches the product by playing it
+```
+
+- **Refuses the boring answer.** It writes down what a competent agent would deliver, and
+  is not allowed to deliver that.
+- **Goes to the bottom of the subject first,** until it can say one thing that would
+  surprise someone who works in the field. The try usually starts there.
+- **Finds the swing.** At least seven directions (ten times more, the assumption nobody
+  checks, upside down, stolen from another field, alive, all of it, the one it would build
+  unreviewed), then the one with the biggest reaction that can be made real. It names
+  **the moment**: what a person sees in thirty seconds that makes them say "wait, what?".
+- **Always a subagent, always a worktree.** Your session only launches it. The try runs
+  in a subagent on the strongest model at the highest effort, in a git worktree of its
+  own, so nothing that exists is touched and nothing is merged.
+- **Builds it for real,** moment first. Your session then opens the result itself before
+  it passes the report on.
+- **Breaks style rules, keeps safety rules.** Smallest diff, house patterns, literal scope
+  and "no new dependency" are suspended. Your data, secrets, and anything that publishes,
+  sends, deploys, merges, spends or deletes are not.
+- **Reports honestly:** the moment, what is real and what is stubbed, each rule it broke on
+  purpose, the boring answer it refused, and the one command that throws it all away.
 
 ### `/context-audit`: what every session reads before you type
 
@@ -609,7 +641,7 @@ checkpoints stay in `~/.claude/checkpoints/`; delete that folder to remove them 
 bash tests/test-checkpoint.sh
 ```
 
-271 black-box tests run the real hook, helper scripts, installer and uninstaller against a temporary
+274 black-box tests run the real hook, helper scripts, installer and uninstaller against a temporary
 `HOME`, so your own `~/.claude` is never touched. They cover hardlinks, retention,
 session-aware pointers, path handling, permissions, installer idempotency and
 uninstall. CI runs them on Ubuntu and macOS, and runs ShellCheck. See
