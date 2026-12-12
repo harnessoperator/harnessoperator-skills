@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **`/distill`: finished work becomes a skill.** `/distill <folders, keywords or session ids> [as <name>]` rebuilds the path that worked from the saved sessions and writes a skill that repeats it from a different starting point. `scripts/distill-gather.sh` finds every session that worked in a folder (by working directory, so sessions started in a parent folder count), with checkpoints, decision logs and memory notes, and writes an evidence pack to `~/.claude/distill/<name>/evidence/`: typed messages, commands with run counts, files with rewrite counts, tools, and failed calls, with secret-shaped values blanked. The command sorts every value into constant, input, choice or accident, agrees it with the user, and writes `~/.claude/skills/<name>/` (SKILL.md, intake form, stage references, gotchas, generalized scripts, PROVENANCE.md). `scripts/distill-check.sh` fails a package that names a missing file, holds a secret, or still carries the source run's values; a cold read by a fresh subagent finds the rest. `/distill update <name>` folds a later run back in. Fourteen commands. 16 new tests (271 in all).
+
 ## 0.3.0 — 2026-12-10
 
 **One definition of done per session.** New since 0.2.0: `/define-done`, `/is-done` and `/done` write down what done means as checks with owners, measure it, and close it only when every check passes; the evidence gate holds "done" to those checks and, for one week, records the replies that would have been refused. Thirteen commands and three hooks in all, still only bash and jq. 255 tests, CI on Ubuntu and macOS (now on the `macos-15-intel` runner, since GitHub stopped giving `macos-latest` jobs a runner on 2026-12-08).

@@ -193,6 +193,7 @@ count() { jq --arg c "$IH" "[.hooks.$1[]?.hooks[] | select(.command==\$c)] | len
 check "install: hook installed and executable" '[ -x "$IH" ]'
 check "install: commands installed" '[ -f "$C/commands/checkpoint.md" ] && [ -f "$C/commands/summary.md" ] && [ -f "$C/commands/swarm.md" ] && [ -f "$C/commands/context-audit.md" ] && [ -f "$C/commands/compact-check.md" ] && [ -f "$C/commands/lesson.md" ] && [ -f "$C/commands/decision.md" ] && [ -f "$C/commands/brief.md" ] && [ -f "$C/commands/doctor.md" ] && [ -f "$C/commands/cure.md" ] && [ -f "$C/commands/define-done.md" ] && [ -f "$C/commands/is-done.md" ] && [ -f "$C/commands/done.md" ]'
 check "install: helper scripts beside the hook, executable" '[ -x "$(dirname "$IH")/context-inventory.sh" ] && [ -x "$(dirname "$IH")/compact-check.sh" ] && [ -x "$(dirname "$IH")/lesson-search.sh" ] && [ -x "$(dirname "$IH")/decision-log.sh" ] && [ -x "$(dirname "$IH")/lesson-mine.sh" ] && [ -x "$(dirname "$IH")/done-contract.sh" ]'
+check "install: /distill and its scripts" '[ -f "$C/commands/distill.md" ] && [ -x "$(dirname "$IH")/distill-gather.sh" ] && [ -x "$(dirname "$IH")/distill-check.sh" ]'
 for e in PreCompact PostCompact SessionStart; do
   check "install x3: exactly one $e entry (idempotent)" '[ "$(count $e)" = 1 ]'
 done
@@ -359,6 +360,61 @@ check "lesson-mine: bad argument -> usage, rc!=0" '[ $rc -ne 0 ]'
 mout=$(cd "$sandbox" && HOME="$lh" "$SH" "$LM" 2>&1); rc=$?
 check "lesson-mine: no transcripts here -> says so, suggests all, rc=0" '[ $rc -eq 0 ] && grep -qF "lesson-mine.sh 30 all" <<<"$mout"'
 check "/lesson mine runs the installed script and files nothing without the user's pick" "grep -qF 'hooks/harnessoperator/lesson-mine.sh' \"$CMDS/lesson.md\" && grep -qi 'never file a mined lesson without the user' \"$CMDS/lesson.md\""
+
+# --- distill (/distill's two scripts) ------------------------------------------------
+DG="$REPO/scripts/distill-gather.sh"; DC="$REPO/scripts/distill-check.sh"
+check "distill-gather.sh, distill-check.sh: executable, bash -n" '[ -x "$DG" ] && bash -n "$DG" && [ -x "$DC" ] && bash -n "$DC"'
+dh="$sandbox/dhome"; dp="$sandbox/work/shop-site"; mkdir -p "$dp" "$dh/.claude/projects/-umbrella" "$dh/.claude/checkpoints"
+dp=$(cd "$dp" && pwd -P)
+dcp="$dh/.claude/checkpoints/$(printf '%s' "$dp" | sed 's#[^A-Za-z0-9]#-#g')"; mkdir -p "$dcp"
+echo "# Checkpoint" > "$dcp/CHECKPOINT.md"; echo "#!/bin/sh" > "$dp/build.sh"
+# The session was started in a parent folder, so only its entries' cwd names the project.
+dt="$dh/.claude/projects/-umbrella/aaaaaaaa-1111-2222-3333-444444444444.jsonl"
+du_() { jq -nc --arg t "$1" --arg c "$dp" '{type:"user",sessionId:"aaaaaaaa-1111",timestamp:"2026-11-20T10:00:00Z",cwd:$c,message:{content:$t}}'; }
+dtool() { jq -nc --arg id "$1" --arg n "$2" --argjson i "$3" '{type:"assistant",sessionId:"aaaaaaaa-1111",timestamp:"2026-11-20T10:01:00Z",message:{content:[{type:"tool_use",id:$id,name:$n,input:$i}]}}'; }
+{ du_ "Build the shop site for Acme"
+  dtool t1 Bash '{"command":"sh build.sh --site acme"}'
+  dtool t2 Bash '{"command":"sh build.sh --site acme"}'
+  dtool t3 Bash '{"command":"API_TOKEN=abcdef123456789 curl -H \"Authorization: Bearer abcdefghijklmnop1234\" https://example.test"}'
+  dtool t4 Write "$(jq -nc --arg f "$dp/build.sh" '{file_path:$f}')"
+  dtool t5 Write '{"file_path":"/nonexistent/old-try.js"}'
+  dtool t6 Skill '{"skill":"frontend-design"}'
+  jq -nc '{type:"user",sessionId:"aaaaaaaa-1111",timestamp:"2026-11-20T10:02:00Z",message:{content:[{type:"tool_result",tool_use_id:"t1",is_error:true,content:"Exit code 1: no such template"}]}}'
+  jq -nc '{type:"user",isCompactSummary:true,message:{content:"This session is being continued SUMMARYTEXT"}}'
+  jq -nc '{type:"user",isSidechain:true,message:{content:"orchestrator words"}}'
+  du_ "No, use the dark theme"
+  echo 'not json'; } > "$dt"
+cp "$dt" "$dh/.claude/projects/-umbrella/bbbbbbbb-fork.jsonl"   # a fork repeats every entry
+ln "$dt" "$dcp/aaaaaaaa-1111-2222-3333-444444444444.transcript.jsonl"   # the PreCompact hardlink
+gout=$(HOME="$dh" "$SH" "$DG" shop "$dp" 2>&1); rc=$?
+gev="$dh/.claude/distill/shop/evidence"
+check "distill-gather: finds the session by working directory, and its checkpoint" '[ $rc -eq 0 ] && grep -qF "aaaaaaaa-1111-2222-3333-444444444444" <<<"$gout" && grep -qF "$dcp/CHECKPOINT.md" <<<"$gout"'
+check "distill-gather: asks.md has what the user typed, oldest first, nothing else" 'grep -qF "Build the shop site for Acme" "$gev/asks.md" && grep -qF "No, use the dark theme" "$gev/asks.md" && ! grep -qE "SUMMARYTEXT|orchestrator words|no such template" "$gev/asks.md"'
+check "distill-gather: a command run twice counts 2, even with a forked copy and a hardlink" "grep -qE '^2[[:space:]].*sh build.sh --site acme' \"\$gev/commands.tsv\" && grep -qF '3 shell commands run, 2 distinct' <<<\"\$gout\""
+check "distill-gather: secret values are blanked before anything is written" '! grep -rqE "abcdef123456789|abcdefghijklmnop1234" "$dh/.claude/distill" && grep -qF "[REDACTED]" "$gev/commands.tsv"'
+check "distill-gather: files.tsv says which written files still exist" "grep -qE 'yes[[:space:]]+.*build.sh' \"\$gev/files.tsv\" && grep -qE 'gone[[:space:]]+/nonexistent/old-try.js' \"\$gev/files.tsv\""
+check "distill-gather: errors.md pairs the failure with the call; tools.tsv names the skill" 'grep -qF "CALL: sh build.sh --site acme" "$gev/errors.md" && grep -qF "no such template" "$gev/errors.md" && grep -qF "Skill:frontend-design" "$gev/tools.tsv"'
+check "distill-gather: the pack is private (700)" '[ "$(perm "$dh/.claude/distill/shop")" = 700 ]'
+HOME="$dh" "$SH" "$DG" "Bad Name" "$dp" >/dev/null 2>&1; rc=$?
+check "distill-gather: bad pack name or no terms -> rc!=0" '[ $rc -ne 0 ] && ! HOME="$dh" "$SH" "$DG" shop >/dev/null 2>&1'
+gout=$(HOME="$dh" "$SH" "$DG" none nosuchkeyword 2>&1); rc=$?
+check "distill-gather: nothing matched -> says so, rc=0" '[ $rc -eq 0 ] && grep -qF "No transcripts matched" <<<"$gout"'
+
+dsk="$sandbox/skills/shop-site"; mkdir -p "$dsk/references" "$dsk/scripts" "$dsk/examples"
+printf -- '---\nname: shop-site\ndescription: Builds a shop site for a small business from its brand and product list. Use when asked for a shop, store or catalogue site.\n---\n## Inputs\nbusiness name\n## Stages\n1. Build: run scripts/build.sh, see references/gotchas.md\n## Human gates\nDeploy: ask.\n' > "$dsk/SKILL.md"
+printf '# Gotchas\nDo not use the light template: it failed.\n' > "$dsk/references/gotchas.md"
+printf '#!/usr/bin/env bash\necho "$1"\n' > "$dsk/scripts/build.sh"; chmod +x "$dsk/scripts/build.sh"
+printf 'Distilled from the Acme run.\n' > "$dsk/PROVENANCE.md"; printf 'Acme hero text\n' > "$dsk/examples/hero.md"
+cout=$("$SH" "$DC" "$dsk" --forbid Acme 2>&1); rc=$?
+check "distill-check: a complete package passes; the source value may stay in PROVENANCE and examples" '[ $rc -eq 0 ] && grep -qF "0 failed" <<<"$cout"'
+echo 'See references/stage-2.md. Welcome to Acme.' >> "$dsk/SKILL.md"
+printf 'curl -H "Authorization: Bearer abcdefghijklmnopqrstuvwx" x\n' > "$dsk/references/api.md"
+cout=$("$SH" "$DC" "$dsk" --forbid Acme 2>&1); rc=$?
+check "distill-check: a named file that is missing, a leftover source value and a secret each fail" '[ $rc -ne 0 ] && grep -qF "references/stage-2.md, which is not in the package" <<<"$cout" && grep -qE "FAIL  SKILL.md:[0-9]+ still says .Acme." <<<"$cout" && grep -qE "FAIL  references/api.md:1 looks like a secret" <<<"$cout"'
+check "distill-check: never prints the secret value; warns about a file nothing points to" '! grep -qF "abcdefghijklmnopqrstuvwx" <<<"$cout" && grep -qF "WARN  references/api.md is shipped but nothing tells" <<<"$cout"'
+mv "$dsk" "$sandbox/skills/other-name"; cout=$("$SH" "$DC" "$sandbox/skills/other-name" 2>&1)
+check "distill-check: name must match the folder; no folder -> usage, rc!=0" 'grep -qF "is not the folder name" <<<"$cout" && ! "$SH" "$DC" "$sandbox/nope" >/dev/null 2>&1'
+check "/distill runs the installed scripts, waits for the user and keeps human gates human" "grep -qF 'hooks/harnessoperator/distill-gather.sh' \"$CMDS/distill.md\" && grep -qF 'hooks/harnessoperator/distill-check.sh' \"$CMDS/distill.md\" && grep -qF 'Wait for the answer' \"$CMDS/distill.md\" && grep -qF 'Human gates stay human' \"$CMDS/distill.md\" && grep -qF 'public repository' \"$CMDS/distill.md\""
 
 # --- decision log (/decision's script + the SessionStart pointer) -------------------------
 DL="$REPO/scripts/decision-log.sh"
