@@ -7,7 +7,7 @@ This is the long-form companion to the [README](../README.md): what every skill 
 eight situations where they change the outcome, and why they are worth running if you
 operate AI coding agents all day. Install and configuration details stay in the README.
 
-13 commands · 3 hooks · 255 black-box tests · CI on Ubuntu and macOS · needs only bash and jq
+14 commands · 3 hooks · 271 black-box tests · CI on Ubuntu and macOS · needs only bash and jq
 
 ---
 
@@ -201,6 +201,24 @@ rule reaches and how long it holds.
 
 **What's different:** rules don't pile up as near-copies that slowly contradict each
 other, and a correction becomes a rule even if you forgot to type `/lesson` at the time.
+
+#### `/distill`: finished work becomes a skill
+
+A lesson keeps one correction. `/distill` keeps a whole way of working: after a hard job
+is done, it turns the job into a skill that does the same kind of job again from a
+different starting point.
+
+- A script reads the saved sessions, checkpoints and decision logs for the work and writes
+  a small evidence pack: what you typed, what ran, what was rewritten most, what failed.
+- The model rebuilds the path that worked, sorts every value into constant, input, choice
+  or accident, and agrees the list with you.
+- It writes the skill with its stages, checks, scripts, gotchas and provenance, and proves
+  it with a package check and a cold read by a fresh subagent.
+- `/distill update <name>` folds each later run's experience back in.
+
+**What's different:** the skill is built from evidence of what happened, dead ends
+included, not from the model's memory of a long session, and it has to survive a reader
+who never saw that session.
 
 #### `/decision [choice]`
 
@@ -412,7 +430,7 @@ over, with files, hooks and checks instead of reminders.
 - **Tuned on real sessions.** The evidence gate was replayed over 408 real turns before it
   shipped. Each false alarm it raised in live use became a regression test.
 - **No dependencies.** bash, jq and git. It runs on macOS's stock bash 3.2 and on Linux,
-  with 255 black-box tests on both in CI. Installing twice changes nothing, and uninstall
+  with 271 black-box tests on both in CI. Installing twice changes nothing, and uninstall
   removes it all.
 
 ## Install

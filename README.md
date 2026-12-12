@@ -4,7 +4,7 @@
 These skills make it remember, agree and prove.</strong></p>
 
 **What this is:** add-ons for [Claude Code](https://docs.claude.com/en/docs/claude-code)
-that fix the ways long agent sessions go wrong. They include 13 slash commands and 3 hooks
+that fix the ways long agent sessions go wrong. They include 14 slash commands and 3 hooks
 that run on their own. You install them with one script. They need only `bash` and `jq`,
 and nothing leaves your machine.
 
@@ -33,6 +33,7 @@ keep the state on disk instead.
 | **`/compact-check`** | Answers in three lines: should I compact, and is it safe right now? | You type it |
 | **`/decision`** | Logs a settled choice once, with the reason. Every new session is told it's in force. | You type it |
 | **`/lesson`** | Turns a correction into one rule, filed once. `/lesson mine` finds the corrections you never filed. | You type it |
+| **`/distill`** | Turns finished work into a skill that does it again from a different starting point: the path that worked, its scripts, checks and dead ends. | You type it |
 
 ### 2. Prove: the agent builds what you asked and shows it works
 
@@ -70,6 +71,7 @@ mid-task    /define-done works on phones  what "done" means here, as checks with
             /is-done                  what is still left, measured now
             /done                     finish the agent's part, prove it, close the records
 you decide  /decision                 settled, and every later session knows it
+it worked   /distill ~/code/shop-site the hard-won way of doing it becomes a skill for the next one
 big job     /swarm 6 audit billing    six agents, the right models, one reviewer
 weekly      /doctor  →  /cure         is everything still working? fix what isn't
 ```
@@ -84,6 +86,7 @@ weekly      /doctor  →  /cure         is everything still working? fix what is
 | A UI-first feature | The agent polishes the backend and rushes the screen. | `/brief UI is the most important part` sets the priority before any code. |
 | A generated file | Edited by hand, then overwritten on the next build. | Listed under "Don't touch", so the guard blocks the edit. |
 | The same correction, again | You type it every week. | `/lesson` files it once; `/lesson mine` finds the ones you forgot. |
+| The same kind of job, for the next customer | The agent starts from zero and repeats the tries that failed last time. | `/distill` turned the first job into a skill: its stages, scripts, checks and dead ends. |
 | A choice made last week | Comes back as a fresh question. | `/decision` logs it; new sessions are told it's settled. |
 | The hooks stopped firing | Silent. You notice weeks later. | `/doctor` names the problem; `/cure` fixes it and checks again. |
 
@@ -111,7 +114,7 @@ own entries, and backs up every file it changes first
 
 | Installs | To |
 |---|---|
-| `commands/checkpoint.md`, `commands/summary.md`, `commands/swarm.md`, `commands/context-audit.md`, `commands/compact-check.md`, `commands/lesson.md`, `commands/decision.md`, `commands/brief.md`, `commands/doctor.md`, `commands/cure.md`, `commands/define-done.md`, `commands/is-done.md`, `commands/done.md` | `~/.claude/commands/` |
+| `commands/checkpoint.md`, `commands/summary.md`, `commands/swarm.md`, `commands/context-audit.md`, `commands/compact-check.md`, `commands/lesson.md`, `commands/distill.md`, `commands/decision.md`, `commands/brief.md`, `commands/doctor.md`, `commands/cure.md`, `commands/define-done.md`, `commands/is-done.md`, `commands/done.md` | `~/.claude/commands/` |
 | `hooks/checkpoint.sh` | `~/.claude/hooks/harnessoperator/checkpoint.sh` |
 | `hooks/evidence-gate.sh` | `~/.claude/hooks/harnessoperator/evidence-gate.sh` |
 | `hooks/brief-guard.sh` | `~/.claude/hooks/harnessoperator/brief-guard.sh` |
@@ -119,6 +122,7 @@ own entries, and backs up every file it changes first
 | `scripts/compact-check.sh` | `~/.claude/hooks/harnessoperator/compact-check.sh` (run by `/compact-check`, not a hook) |
 | `scripts/lesson-search.sh` | `~/.claude/hooks/harnessoperator/lesson-search.sh` (run by `/lesson`, not a hook) |
 | `scripts/lesson-mine.sh` | `~/.claude/hooks/harnessoperator/lesson-mine.sh` (run by `/lesson mine`, not a hook) |
+| `scripts/distill-gather.sh`, `scripts/distill-check.sh` | `~/.claude/hooks/harnessoperator/` (run by `/distill`, not hooks) |
 | `scripts/decision-log.sh` | `~/.claude/hooks/harnessoperator/decision-log.sh` (run by `/decision`, `/checkpoint` and `/summary`, not a hook) |
 | `scripts/done-contract.sh` | `~/.claude/hooks/harnessoperator/done-contract.sh` (run by `/define-done`, `/is-done` and `/done`, not a hook) |
 | `scripts/doctor.sh`, `scripts/cure.sh` | `~/.claude/hooks/harnessoperator/` (run by `/doctor` and `/cure`, not hooks), plus a `source` file naming the checkout it was installed from |
@@ -294,6 +298,38 @@ sessions follow:
   "stop", hook notes, agent messages and pasted text are left out. The model groups the
   repeats, drops anything an existing rule already covers, and shows a numbered list.
   It files only the ones you pick.
+
+### `/distill`: do it again, without the tries that failed
+
+Some sessions end with more than a result. After the plans, the dead ends and your
+corrections, you have a way of doing the job that works. The next job of the same kind,
+for another customer or another product, should start from that, not from zero.
+
+```
+/distill ~/code/shop-site as shop-launch
+```
+
+- **Gathers what a model can't read whole.** `distill-gather.sh` finds every session that
+  worked in the folder (also the ones started in a parent folder), with their checkpoints,
+  decision logs and memory notes. It boils transcripts of tens of megabytes down to an
+  evidence pack: what you typed, each command and how often it ran, each file and how often
+  it was rewritten, the tools used, and every call that failed. Secret-shaped values are
+  blanked before anything is written.
+- **Rebuilds the path that worked,** in the order it would be done next time, with the
+  dead ends, your corrections as the quality bar, and every point where you had to decide.
+- **Sorts every concrete value into four kinds:** a constant goes into the skill, an input
+  becomes a named input, a choice becomes a question with this run's answer as the default,
+  and an accident is dropped. You confirm the list before anything is built.
+- **Writes a whole package,** in `~/.claude/skills/<name>/`: a short `SKILL.md`, an intake
+  form, a file per stage, the gotchas, the scripts that worked (generalized, with a
+  preflight), templates, and a `PROVENANCE.md` that says what it rests on.
+- **Proves it.** `distill-check.sh` fails the package if it names a file that isn't there,
+  carries a secret, or still contains the first run's values outside the examples. Then a
+  fresh subagent, given only the skill and a different starting point, plans the run and
+  lists every place it had to guess. Those gaps are fixed.
+- **Keeps your approvals yours.** Publishing, sending, deploying and spending were approved
+  for the first run only; the skill asks again every time.
+- **Learns.** `/distill update <name>` after each run folds the new experience back in.
 
 ### `/decision`: settled once, not argued again
 
@@ -573,7 +609,7 @@ checkpoints stay in `~/.claude/checkpoints/`; delete that folder to remove them 
 bash tests/test-checkpoint.sh
 ```
 
-255 black-box tests run the real hook, helper scripts, installer and uninstaller against a temporary
+271 black-box tests run the real hook, helper scripts, installer and uninstaller against a temporary
 `HOME`, so your own `~/.claude` is never touched. They cover hardlinks, retention,
 session-aware pointers, path handling, permissions, installer idempotency and
 uninstall. CI runs them on Ubuntu and macOS, and runs ShellCheck. See
