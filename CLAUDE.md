@@ -19,7 +19,7 @@ bash tests/test-checkpoint.sh
 ## Where the detail is
 
 README.md covers: Why · Quick start · How to use them · How it works · Configuration · Safety and privacy · Uninstall · Troubleshooting · Development · Roadmap · License.
-Other docs: `docs/GUIDE.md` (every skill, eight use cases, why), `CONTRIBUTING.md`, `SECURITY.md`. Keep the guide's counts and skill list in step when a skill is added.
+Other docs: `docs/GUIDE.md` (every skill, fourteen use cases, why), `CONTRIBUTING.md`, `SECURITY.md`. Keep the guide's counts and skill list in step when a skill is added.
 
 ## Rules
 
