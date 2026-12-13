@@ -4,10 +4,10 @@
 These skills make them remember, ask and prove.**
 
 This is the long-form companion to the [README](../README.md): what every skill is for,
-eight situations where they change the outcome, and why they are worth running if you
+fourteen situations where they change the outcome, and why they are worth running if you
 operate AI coding agents all day. Install and configuration details stay in the README.
 
-16 commands · 3 hooks · 274 black-box tests · CI on Ubuntu and macOS · needs only bash and jq
+16 commands · 3 hooks · 278 black-box tests · CI on Ubuntu and macOS · needs only bash and jq
 
 ---
 
@@ -28,6 +28,10 @@ by hand, and the skill that takes each one over.
 | You staff subagents by writing a paragraph each time. | `/swarm` | One line, with a fixed model mix and a reviewer. |
 | Instructions that load at every start pile up, contradict each other and go stale. | `/context-audit` | What loads is measured, its faults are proven, and fixes are applied only on your approval. |
 | A hook breaks silently and nobody notices for weeks. | `/doctor` · `/cure` | Every way the setup breaks is checked in one command, and each fix is a tested, backed-up step. |
+| The work is "almost done" for days, and the last steps (merge, deploy, check it live) get lost. | `/define-done` · `/is-done` · `/done` | Done becomes a list of checks with owners. The gap is measured, and "done" is said only when nothing is left. |
+| A hard job worked, and the next one like it starts from zero. | `/distill` | The path that worked, dead ends included, becomes a skill built from the session's own evidence. |
+| You ask for something great and get the safe, predictable version. | `/try` | The sensible answer is named and refused. The bold version is built for real, in a worktree of its own. |
+| You want to know where a project could go, not just how to polish it. | `/adventure` | Many agents, each sent somewhere far from the ten obvious ideas, ranked by a reviewer who opened every result. |
 
 ## Where they fit: one session, start to resume
 
@@ -36,10 +40,12 @@ by hand, and the skill that takes each one over.
 | **Open** | startup pointer · project picking · decision count | The session is told where the last checkpoint is and how many decisions are in force. In a workspace folder, it settles the project first. |
 | **Agree** | `/brief` · `/define-done` | Task, focus and checkable "done means", confirmed before any code, or defined mid-session in one sentence. |
 | **Build** | `/swarm` · `/lesson` · `/decision` | Fan out across agents. Corrections become rules. Choices are logged. |
+| **Explore** | `/try` · `/adventure` | Step off the safe path: one bold build, or many at once, each in its own worktree and never merged. |
 | **Freeze** | `/checkpoint` · `/compact-check` | A verified record, then a three-line answer: compact now, and is it safe? |
 | **Survive** | compact hook | The summary is saved and checked, and the raw transcript is kept. |
 | **Continue** | `/summary` | Done, in progress and not started, checked against live git state. |
 | **Finish** | `/is-done` · `/done` | Measure the gap to done now, then close the agent's part and prove it. |
+| **Keep** | `/distill` | A job that worked becomes a skill, so the next one starts where this one ended. |
 | **Maintain** | `/doctor` · `/cure` | Find what is broken in the setup, then fix it safely and check again. |
 
 The **evidence gate** runs at every stop of every turn. No claim of "passes", "live" or
@@ -283,13 +289,36 @@ inside a worktree, so being bold costs you nothing.
 
 #### `/adventure N [what to push]`
 
-`/swarm` with `/try` inside every worker. The session first writes the boring answer and the
-ten obvious improvements as a forbidden list, then gives each worker a different territory
-far from it. Same model mix as `/swarm`, every worker at the highest effort in its own
-worktree, and Fable reviewers who open every result, strike the safe ones and rank the rest.
+`/swarm` with `/try` inside every worker: an army of agents pushing the project into
+territory that is not anyone's first, second or tenth thought.
 
-**What's different:** one `/try` explores one direction. An adventure covers many at once,
-and the forbidden list pushes every agent past the first ten ideas, not just the first.
+```
+/adventure 10 the onboarding flow
+```
+
+- **The obvious goes first.** Before anyone starts, the session writes the boring answer and
+  the ten improvements anyone would list. That is the forbidden list. No worker may deliver
+  one of them, or a polished version of one.
+- **One territory per worker,** as far from the forbidden list, and from each other, as it can
+  get: ten times more, the assumption nobody checks, upside down, stolen from another field,
+  alive, a different user or medium. Opus takes the territories most likely to hit a wall,
+  Sonnet the ones that are wild in concept but buildable.
+- **Every worker is a full `/try`.** Its brief is the try section of `commands/try.md`, read
+  fresh each run, so the two skills never drift apart. Highest effort, own worktree.
+- **Fable judges, from evidence.** After every worker reports, it opens each result itself,
+  strikes the safe ideas in costume, checks every "real or not" claim against the code and
+  ranks the rest by daring × realness.
+- You get a ranking, the forbidden list (so you can still ask for the safe version) and one
+  command that removes every worktree. Nothing is merged.
+
+**What's different:** asked for ideas, one agent, or ten parallel ones, gives you the same
+first few ideas in different words. The forbidden list removes those before anyone starts,
+the territories keep the agents apart, and the reviewer throws out whatever slid back to
+safe ground. What is left is the map of where the project could go, each point built well
+enough to open.
+
+**Why it costs what it costs:** every worker runs at the highest effort. Use it when the
+direction matters more than the price of one afternoon of agents, not for routine work.
 
 ### Maintain: find what's broken, then fix it
 
@@ -320,7 +349,7 @@ can't make things worse. A fix only counts once the second check says OK.
 
 ---
 
-## Eight use cases where they make the biggest difference
+## Fourteen use cases where they make the biggest difference
 
 Each case is a common situation, what usually happens, and what changes with the skills.
 
@@ -430,6 +459,91 @@ agent follows the wrong rule.
 - **Gain:** a lighter, consistent start for every session, so the fix pays off in every
   later session.
 
+### 9. The feature that is "almost done" all week
+*`/define-done` · `/is-done` · `/done`*
+
+"Make the shop work great on mobile." By Wednesday the agent says it's nearly there, and
+on Friday it still is.
+
+- **Without:** nobody wrote down what "great on mobile" means. The code is merged but not
+  deployed, the deploy was never checked on a real phone width, and the agent says "done"
+  because its own part feels finished.
+- **With:** `/define-done make the shop work great on mobile` turns the goal into criteria:
+  Lighthouse mobile score, no horizontal scroll at 375 px, checkout tested on live, each with
+  a check, an owner and how far it must go. `/is-done` shows *4 of 6 met; C5 deploy is the
+  agent's move, C6 phone test is yours*. `/done` deploys, proves every criterion on live and
+  closes the records.
+- **Gain:** "almost done" becomes a short list with owners, and the last mile (deploy, check
+  live, tidy up) stops falling off the end.
+
+### 10. A generated file that keeps getting edited by hand
+*`/brief` · brief guard*
+
+A file is built from source data on every build, and agents keep "fixing" it directly.
+
+- **Without:** the fix works until the next build overwrites it, then the bug comes back and
+  nobody knows why.
+- **With:** the brief lists the file under "Don't touch". The guard refuses the edit on the
+  spot and the agent edits the source instead.
+- **Gain:** a rule the agent can't forget, because a hook enforces it on every edit.
+
+### 11. The second customer who wants the same thing
+*`/distill`*
+
+You spent a day getting an agent to build a client demo site: dead ends, a font that broke
+the build, a deploy step nobody had written down. Now a second client wants one.
+
+- **Without:** a fresh session starts from zero, repeats the same dead ends, and you
+  explain the deploy step again.
+- **With:** `/distill` read the first day's sessions, separated what was specific to that
+  client from what is the method, and wrote a skill with its stages, scripts, checks and
+  gotchas. A cold reader proved it can be followed without the history.
+- **Gain:** the second job starts where the first one ended. Each run makes the skill better
+  with `/distill update`.
+
+### 12. A pricing page nobody remembers
+*`/try`*
+
+You ask for a new pricing page. Every agent delivers three cards, a toggle for monthly and
+yearly, and a FAQ.
+
+- **Without:** "be creative" in the prompt gets the same three cards with a gradient.
+- **With:** `/try a pricing page people screenshot`. The try names the three-card page as the
+  boring answer and is not allowed to deliver it. It studies how pricing is shown in other
+  fields, picks the boldest direction it can make real, builds it in its own worktree, and
+  reports what is real and what is stubbed.
+- **Gain:** you see what's possible without risking anything that exists, and you can still
+  ask for the safe version.
+
+### 13. Where could this product go next?
+*`/adventure`*
+
+A product works and the roadmap is a list of polish items. You want to see directions
+nobody on the team has thought of.
+
+- **Without:** a brainstorm, or one agent asked for ideas, gives the same first ten: dark
+  mode, an onboarding tour, a dashboard, an AI assistant. Ten agents give the same ten in
+  different words.
+- **With:** `/adventure 10 the product`: 6 Sonnet, 3 Opus, 1 Fable. The ten obvious ideas are
+  written down and forbidden. Each worker gets its own territory, builds a working version
+  of its swing in its own worktree, and the Fable reviewer opens all of them, strikes the
+  ones that slid back to safe ground and ranks the rest.
+- **Gain:** a ranked map of directions you can open and click, not a slide of bullet points,
+  and nothing in the real project touched.
+
+### 14. The hooks that stopped working
+*`/doctor` · `/cure`*
+
+After an update or a settings edit, a hook quietly stops firing. Hooks never fail loudly, so
+nothing tells you.
+
+- **Without:** you find out weeks later that no checkpoint was written since the update and
+  the evidence gate never ran.
+- **With:** `/doctor` names the problem (*PostCompact hook wired twice, checkpoint script not
+  executable*) and the fix for each. `/cure` applies the safe ones, asks for the rest, backs up
+  what it changes and runs `/doctor` again to show before → after.
+- **Gain:** "is it even running?" takes one command, and the repair can't make things worse.
+
 ---
 
 ## Why operators should run these skills
@@ -458,7 +572,7 @@ over, with files, hooks and checks instead of reminders.
 - **Tuned on real sessions.** The evidence gate was replayed over 408 real turns before it
   shipped. Each false alarm it raised in live use became a regression test.
 - **No dependencies.** bash, jq and git. It runs on macOS's stock bash 3.2 and on Linux,
-  with 274 black-box tests on both in CI. Installing twice changes nothing, and uninstall
+  with 278 black-box tests on both in CI. Installing twice changes nothing, and uninstall
   removes it all.
 
 ## Install

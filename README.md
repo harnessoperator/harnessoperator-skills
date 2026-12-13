@@ -93,6 +93,11 @@ weekly      /doctor  →  /cure         is everything still working? fix what is
 | The same kind of job, for the next customer | The agent starts from zero and repeats the tries that failed last time. | `/distill` turned the first job into a skill: its stages, scripts, checks and dead ends. |
 | A choice made last week | Comes back as a fresh question. | `/decision` logs it; new sessions are told it's settled. |
 | The hooks stopped firing | Silent. You notice weeks later. | `/doctor` names the problem; `/cure` fixes it and checks again. |
+| "Almost done" all week | Merged but not deployed, deployed but never checked live. | `/define-done` lists the checks with owners; `/is-done` measures the gap; `/done` closes it. |
+| You want the remarkable version | "Be creative" gets the safe version with a gradient. | `/try` refuses the obvious answer and builds the bold one in its own worktree. |
+| Where could the product go next? | Ten agents give the same ten ideas in different words. | `/adventure 10` forbids the obvious ten, sends each agent somewhere else, and a reviewer ranks what they built. |
+
+Fourteen worked examples, each with what happens with and without the skills, are in [docs/GUIDE.md](docs/GUIDE.md#fourteen-use-cases-where-they-make-the-biggest-difference).
 
 ---
 
@@ -666,7 +671,7 @@ checkpoints stay in `~/.claude/checkpoints/`; delete that folder to remove them 
 bash tests/test-checkpoint.sh
 ```
 
-274 black-box tests run the real hook, helper scripts, installer and uninstaller against a temporary
+278 black-box tests run the real hook, helper scripts, installer and uninstaller against a temporary
 `HOME`, so your own `~/.claude` is never touched. They cover hardlinks, retention,
 session-aware pointers, path handling, permissions, installer idempotency and
 uninstall. CI runs them on Ubuntu and macOS, and runs ShellCheck. See
