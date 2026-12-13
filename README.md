@@ -4,7 +4,7 @@
 These skills make it remember, agree and prove.</strong></p>
 
 **What this is:** add-ons for [Claude Code](https://docs.claude.com/en/docs/claude-code)
-that fix the ways long agent sessions go wrong. They include 15 slash commands and 3 hooks
+that fix the ways long agent sessions go wrong. They include 16 slash commands and 3 hooks
 that run on their own. You install them with one script. They need only `bash` and `jq`,
 and nothing leaves your machine.
 
@@ -51,6 +51,7 @@ keep the state on disk instead.
 | Skill | What it does | How it runs |
 |---|---|---|
 | **`/swarm N`** | Splits a task across N subagents with a fixed model mix and a reviewer who checks their output. | You type it |
+| **`/adventure N`** | A swarm of `/try` agents: the `/swarm` model mix, but every worker is sent into a different unexplored territory to take the big swing there, each in its own worktree, with Fable judging which swings are real. | You type it |
 | **`/try <idea>`** | The big swing: skips the sensible answer, goes to the bottom of the subject and builds the version that makes people stop and look. Always a subagent on the best model at the highest effort, in its own worktree, with an honest "real or not" report. | You type it |
 | **`/context-audit`** | Measures everything loaded before your first message and finds contradictions, duplicates and stale rules. It fixes them only with your OK. | You type it |
 | **`/doctor`** | Checks that every hook, setting and command is installed, wired and working, and names the fix for each problem. | You type it |
@@ -75,6 +76,7 @@ you decide  /decision                 settled, and every later session knows it
 it worked   /distill ~/code/shop-site the hard-won way of doing it becomes a skill for the next one
 big job     /swarm 6 audit billing    six agents, the right models, one reviewer
 be bold     /try a pricing page people screenshot   the version nobody asked for, in its own worktree
+explore     /adventure 10 the onboarding   ten bold directions at once, ranked by a reviewer
 weekly      /doctor  →  /cure         is everything still working? fix what isn't
 ```
 
@@ -116,7 +118,7 @@ own entries, and backs up every file it changes first
 
 | Installs | To |
 |---|---|
-| `commands/checkpoint.md`, `commands/summary.md`, `commands/swarm.md`, `commands/context-audit.md`, `commands/compact-check.md`, `commands/lesson.md`, `commands/distill.md`, `commands/try.md`, `commands/decision.md`, `commands/brief.md`, `commands/doctor.md`, `commands/cure.md`, `commands/define-done.md`, `commands/is-done.md`, `commands/done.md` | `~/.claude/commands/` |
+| `commands/checkpoint.md`, `commands/summary.md`, `commands/swarm.md`, `commands/context-audit.md`, `commands/compact-check.md`, `commands/lesson.md`, `commands/distill.md`, `commands/try.md`, `commands/adventure.md`, `commands/decision.md`, `commands/brief.md`, `commands/doctor.md`, `commands/cure.md`, `commands/define-done.md`, `commands/is-done.md`, `commands/done.md` | `~/.claude/commands/` |
 | `hooks/checkpoint.sh` | `~/.claude/hooks/harnessoperator/checkpoint.sh` |
 | `hooks/evidence-gate.sh` | `~/.claude/hooks/harnessoperator/evidence-gate.sh` |
 | `hooks/brief-guard.sh` | `~/.claude/hooks/harnessoperator/brief-guard.sh` |
@@ -250,6 +252,29 @@ is possible.
   sends, deploys, merges, spends or deletes are not.
 - **Reports honestly:** the moment, what is real and what is stubbed, each rule it broke on
   purpose, the boring answer it refused, and the one command that throws it all away.
+
+### `/adventure`: a swarm of tries
+
+`/try` sends one agent in one bold direction. `/adventure` sends N of them in N different
+directions at once, so you see the ground, not one spot on it.
+
+```
+/adventure 10 the onboarding flow
+```
+
+- **Same mix as `/swarm`.** ⅔ Sonnet and ⅓ Opus, and from N = 7 one Fable reviewer per
+  10 agents. Every worker runs at the highest effort in a worktree of its own.
+- **Burns the obvious first.** Before launching, the session writes the boring answer and
+  the ten improvements anyone would list. That is the forbidden list: no worker may
+  deliver one of them.
+- **One territory per worker,** as far from the forbidden list and from each other as it
+  can get: ten times more, the unchecked assumption, upside down, stolen from another
+  field, a different user or medium. Opus takes the territories most likely to hit a wall.
+- **Every worker is a `/try`.** Its brief is the try section of `commands/try.md`, read
+  fresh each run, plus its territory and the forbidden list.
+- **Fable judges.** It opens each moment itself, strikes safe ideas in costume, checks
+  every "real or not" claim and ranks the rest by daring × realness.
+- Nothing is merged, deployed or published. You get a ranking and one cleanup command.
 
 ### `/context-audit`: what every session reads before you type
 

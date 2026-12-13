@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **`/adventure N [what to push]`: a swarm of tries.** The `/swarm` model mix, with every worker running the try section of `/try` in its own territory and worktree, at the highest effort. The session first writes the boring answer and the ten obvious improvements as a forbidden list; Fable reviewers open every result, strike safe ideas and rank the rest by daring × realness. Nothing is merged. Sixteen commands.
+
 ## 0.4.0 — 2026-12-13
 
 **Two new ways to use finished work.** New since 0.3.0: `/distill` turns a run that worked into a skill that repeats it from a different starting point, and `/try` launches the bold version of an idea in a subagent on the strongest model, in its own worktree, never merged. Fifteen commands and three hooks in all, still only bash and jq. 274 tests, CI on Ubuntu and macOS.

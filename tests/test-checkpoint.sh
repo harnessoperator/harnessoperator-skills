@@ -191,7 +191,7 @@ inst() { HOME="$1" "$SH" "$REPO/install.sh" >/dev/null 2>&1; }
 inst "$ih"; inst "$ih"; cp "$C/CLAUDE.md" "$sandbox/md2"; inst "$ih"
 count() { jq --arg c "$IH" "[.hooks.$1[]?.hooks[] | select(.command==\$c)] | length" "$S"; }
 check "install: hook installed and executable" '[ -x "$IH" ]'
-check "install: commands installed" '[ -f "$C/commands/checkpoint.md" ] && [ -f "$C/commands/summary.md" ] && [ -f "$C/commands/swarm.md" ] && [ -f "$C/commands/context-audit.md" ] && [ -f "$C/commands/compact-check.md" ] && [ -f "$C/commands/lesson.md" ] && [ -f "$C/commands/decision.md" ] && [ -f "$C/commands/brief.md" ] && [ -f "$C/commands/doctor.md" ] && [ -f "$C/commands/cure.md" ] && [ -f "$C/commands/define-done.md" ] && [ -f "$C/commands/is-done.md" ] && [ -f "$C/commands/done.md" ]'
+check "install: commands installed" '[ -f "$C/commands/checkpoint.md" ] && [ -f "$C/commands/summary.md" ] && [ -f "$C/commands/swarm.md" ] && [ -f "$C/commands/adventure.md" ] && [ -f "$C/commands/context-audit.md" ] && [ -f "$C/commands/compact-check.md" ] && [ -f "$C/commands/lesson.md" ] && [ -f "$C/commands/decision.md" ] && [ -f "$C/commands/brief.md" ] && [ -f "$C/commands/doctor.md" ] && [ -f "$C/commands/cure.md" ] && [ -f "$C/commands/define-done.md" ] && [ -f "$C/commands/is-done.md" ] && [ -f "$C/commands/done.md" ]'
 check "install: helper scripts beside the hook, executable" '[ -x "$(dirname "$IH")/context-inventory.sh" ] && [ -x "$(dirname "$IH")/compact-check.sh" ] && [ -x "$(dirname "$IH")/lesson-search.sh" ] && [ -x "$(dirname "$IH")/decision-log.sh" ] && [ -x "$(dirname "$IH")/lesson-mine.sh" ] && [ -x "$(dirname "$IH")/done-contract.sh" ]'
 check "install: /distill and its scripts" '[ -f "$C/commands/distill.md" ] && [ -x "$(dirname "$IH")/distill-gather.sh" ] && [ -x "$(dirname "$IH")/distill-check.sh" ]'
 for e in PreCompact PostCompact SessionStart; do
@@ -225,7 +225,7 @@ mkdir -p "$C/checkpoints/x"; echo keep > "$C/checkpoints/x/latest.md"
 HOME="$ih" "$SH" "$REPO/uninstall.sh" >/dev/null 2>&1
 check "uninstall: our hooks removed" '[ "$(count PreCompact)$(count PostCompact)$(count SessionStart)$(gcount Stop)" = 0000 ] && [ ! -e "$IG" ] && [ ! -e "$IBG" ] && [ "$(jq "[.hooks.PreToolUse[]?] | length" "$S")" = 0 ]'
 check "uninstall: other hooks and settings kept" 'jq -e ".model==\"keep\" and ([.hooks.SessionStart[].hooks[].command] | index(\"other-tool\"))" "$S" >/dev/null'
-check "uninstall: hook, helper and commands removed" '[ ! -e "$IH" ] && [ ! -e "$(dirname "$IH")" ] && [ ! -e "$C/commands/checkpoint.md" ] && [ ! -e "$C/commands/summary.md" ] && [ ! -e "$C/commands/swarm.md" ] && [ ! -e "$C/commands/context-audit.md" ] && [ ! -e "$C/commands/compact-check.md" ] && [ ! -e "$C/commands/lesson.md" ] && [ ! -e "$C/commands/decision.md" ] && [ ! -e "$C/commands/brief.md" ] && [ ! -e "$C/commands/cure.md" ] && [ ! -e "$C/commands/define-done.md" ] && [ ! -e "$C/commands/done.md" ]'
+check "uninstall: hook, helper and commands removed" '[ ! -e "$IH" ] && [ ! -e "$(dirname "$IH")" ] && [ ! -e "$C/commands/checkpoint.md" ] && [ ! -e "$C/commands/summary.md" ] && [ ! -e "$C/commands/swarm.md" ] && [ ! -e "$C/commands/adventure.md" ] && [ ! -e "$C/commands/context-audit.md" ] && [ ! -e "$C/commands/compact-check.md" ] && [ ! -e "$C/commands/lesson.md" ] && [ ! -e "$C/commands/decision.md" ] && [ ! -e "$C/commands/brief.md" ] && [ ! -e "$C/commands/cure.md" ] && [ ! -e "$C/commands/define-done.md" ] && [ ! -e "$C/commands/done.md" ]'
 check "uninstall: compact block removed, own content kept" '! grep -q harnessoperator "$C/CLAUDE.md" && grep -q "keep me" "$C/CLAUDE.md"'
 check "uninstall: checkpoints kept" '[ -f "$C/checkpoints/x/latest.md" ]'
 
@@ -742,18 +742,24 @@ check "/summary reads both CHECKPOINT.md and latest.md" "grep -q 'CHECKPOINT.md'
 check "/try passes \$ARGUMENTS and always starts a subagent: strongest model, highest effort, own worktree, never a fork" "grep -qF '\$ARGUMENTS' \"$CMDS/try.md\" && grep -q 'model: .fable.' \"$CMDS/try.md\" && grep -q 'effort: .max.' \"$CMDS/try.md\" && grep -q 'isolation: .worktree.' \"$CMDS/try.md\" && grep -q 'Never .subagent_type: .fork' \"$CMDS/try.md\""
 check "/try builds in its own worktree and never merges, deploys, publishes or sends" "grep -qF 'Stay in your worktree' \"$CMDS/try.md\" && grep -qF 'Never merge it into the user' \"$CMDS/try.md\" && grep -qF 'Never merge, deploy, publish or send' \"$CMDS/try.md\" && grep -qF 'Never suspended' \"$CMDS/try.md\""
 check "/try refuses the boring answer and reports what is real and what is not" "grep -qF 'Name the boring answer, then refuse it' \"$CMDS/try.md\" && grep -qF 'Real or not' \"$CMDS/try.md\""
-# /swarm: every row of the mix table must match the formula printed above it.
-swarm_ok=1; swarm_rows=0
-while IFS='|' read -r _ n s o f _; do
-  n=$((n)); s=$((s)); o=$((o)); f=$((f)); swarm_rows=$((swarm_rows+1))
-  if [ "$n" -lt 7 ]; then ef=0; else ef=$(( (n+9)/10 )); fi
-  w=$((n-ef)); es=$(( (4*w+3)/6 ))   # round(2w/3) in integer maths
-  if [ "$s/$o/$f" != "$es/$((w-es))/$ef" ]; then
-    swarm_ok=0; echo "  /swarm N=$n: table $s/$o/$f, formula $es/$((w-es))/$ef"
-  fi
-done < <(grep -E '^\| [0-9]+ \|' "$CMDS/swarm.md")
-check "/swarm mix table matches its formula ($swarm_rows rows)" '[ $swarm_ok = 1 ] && [ $swarm_rows -ge 10 ]'
+# /swarm and /adventure: every row of each mix table must match the swarm formula.
+for mc in swarm adventure; do
+  swarm_ok=1; swarm_rows=0
+  while IFS='|' read -r _ n s o f _; do
+    n=$((n)); s=$((s)); o=$((o)); f=$((f)); swarm_rows=$((swarm_rows+1))
+    if [ "$n" -lt 7 ]; then ef=0; else ef=$(( (n+9)/10 )); fi
+    w=$((n-ef)); es=$(( (4*w+3)/6 ))   # round(2w/3) in integer maths
+    if [ "$s/$o/$f" != "$es/$((w-es))/$ef" ]; then
+      swarm_ok=0; echo "  /$mc N=$n: table $s/$o/$f, formula $es/$((w-es))/$ef"
+    fi
+  done < <(grep -E '^\| [0-9]+ \|' "$CMDS/$mc.md")
+  check "/$mc mix table matches its formula ($swarm_rows rows)" '[ $swarm_ok = 1 ] && [ $swarm_rows -ge 10 ]'
+done
 check "/swarm passes \$ARGUMENTS and pins the reviewer model" "grep -qF '\$ARGUMENTS' \"$CMDS/swarm.md\" && grep -qF 'model: \"fable\"' \"$CMDS/swarm.md\""
+# /adventure reuses /try's brief instead of copying it, and keeps its safety lines.
+check "/adventure passes \$ARGUMENTS, pins models, max effort, own worktrees, never a fork" "grep -qF '\$ARGUMENTS' \"$CMDS/adventure.md\" && grep -qF 'model: \"fable\"' \"$CMDS/adventure.md\" && grep -q 'effort: .max.' \"$CMDS/adventure.md\" && grep -q 'isolation: .worktree.' \"$CMDS/adventure.md\" && grep -q 'Never .subagent_type: .fork' \"$CMDS/adventure.md\""
+check "/adventure pastes the try section of try.md fresh, which must exist" "grep -qF 'commands/try.md' \"$CMDS/adventure.md\" && grep -qF '# The try' \"$CMDS/adventure.md\" && grep -qx '# The try' \"$CMDS/try.md\""
+check "/adventure writes a forbidden list and never merges, deploys, publishes or sends" "grep -qF 'forbidden list' \"$CMDS/adventure.md\" && grep -qF 'Nothing is merged, deployed, published or sent' \"$CMDS/adventure.md\""
 
 for s in "In progress" "Not started" "State of the world" "Resume here"; do
   check "hook's required section '$s' is named in compact instructions" "grep -qF '$s' \"$REPO/compact/compact-instructions.md\" && grep -qF '\"$s\"' \"$HOOK\""
