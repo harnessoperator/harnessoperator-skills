@@ -7,7 +7,7 @@ This is the long-form companion to the [README](../README.md): what every skill 
 eight situations where they change the outcome, and why they are worth running if you
 operate AI coding agents all day. Install and configuration details stay in the README.
 
-15 commands · 3 hooks · 274 black-box tests · CI on Ubuntu and macOS · needs only bash and jq
+16 commands · 3 hooks · 274 black-box tests · CI on Ubuntu and macOS · needs only bash and jq
 
 ---
 
@@ -280,6 +280,16 @@ effort, in a git worktree of its own.
 **What's different:** "be creative" in a prompt gets a slightly nicer version of the usual
 answer. `/try` forbids the usual answer, demands a moment you can see, and keeps the risk
 inside a worktree, so being bold costs you nothing.
+
+#### `/adventure N [what to push]`
+
+`/swarm` with `/try` inside every worker. The session first writes the boring answer and the
+ten obvious improvements as a forbidden list, then gives each worker a different territory
+far from it. Same model mix as `/swarm`, every worker at the highest effort in its own
+worktree, and Fable reviewers who open every result, strike the safe ones and rank the rest.
+
+**What's different:** one `/try` explores one direction. An adventure covers many at once,
+and the forbidden list pushes every agent past the first ten ideas, not just the first.
 
 ### Maintain: find what's broken, then fix it
 
