@@ -21,7 +21,7 @@ Read just enough of the code or area the task touches to name real files, comman
 
 Locate the folder the same way `/checkpoint` does, including its umbrella rule, then archive any earlier brief and write the new one:
 
-`p=~/.claude/checkpoints/.sessions/$CLAUDE_CODE_SESSION_ID; d=$(head -1 "$p" 2>/dev/null) || d=~/.claude/checkpoints/$( (git rev-parse --show-toplevel 2>/dev/null || pwd -P) | sed 's#[^A-Za-z0-9]#-#g'); mkdir -p "$d"; [ -f "$d/BRIEF.md" ] && mv "$d/BRIEF.md" "$d/BRIEF-$(date -r "$d/BRIEF.md" +%F_%H%M%S).md"; echo "$d/BRIEF.md"`
+`d=$(bash ~/.claude/hooks/harnessoperator/checkpoint-dir.sh); [ -f "$d/BRIEF.md" ] && mv "$d/BRIEF.md" "$d/BRIEF-$(date -r "$d/BRIEF.md" +%F_%H%M%S).md"; echo "$d/BRIEF.md"`
 
 ```
 # Brief — <project> — <YYYY-MM-DD HH:MM>

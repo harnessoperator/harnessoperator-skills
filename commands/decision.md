@@ -18,14 +18,16 @@ Show the active decisions as printed, plus the file path. Stop there.
 1. **Read the log first.** Run `list`, then read the full entries of any active decision on the same topic: `path` prints the file.
    - **Same decision already there:** don't add it again. Say which entry it is.
    - **It reverses or narrows an active one:** say so, quoting that entry's ID and title. Record it only if the user made this decision themselves (their words in this conversation, quoted). Then it supersedes the old one, as in step 3.
-2. **Write the entry.** Get the ID with `next` and the folder with `path`. Append it to the end of the file. Start a missing file with the two header lines below.
+2. **Write the entry** with its heading as `## D? — <date> — <title>` and append it with `add`, which numbers it under a lock, so two sessions logging at once never get the same ID. It prints the ID it gave and the file, and starts a missing file with the two header lines below:
+   `bash ~/.claude/hooks/harnessoperator/decision-log.sh add <<'ENTRY'` … `ENTRY`
+   Never write an ID by hand or from `next`. If `list` warns about duplicate IDs, run `check` and give the later entry the next free ID.
 3. **Superseding:** in the old entry, change only its Status line to `superseded by D<new> (<YYYY-MM-DD>)`, and give the new entry a `Supersedes: D<old>` line. Never delete or reword an old entry: the history is the point.
 
 ```
 # Decisions — <project>
 Settled choices, newest last. Read before reopening one; change one only with a new entry that supersedes it.
 
-## D<n> — <YYYY-MM-DD> — <the decision, as a short imperative title>
+## D? — <YYYY-MM-DD> — <the decision, as a short imperative title>
 - **Decided by:** user | me with user's approval | me (state which, honestly)
 - **Why:** <the reason, in the decider's words where possible>
 - **Rejected:** <options considered and why not, or "none considered">
