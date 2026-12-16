@@ -145,8 +145,38 @@ ht="$sandbox/hidden.jsonl"
 uev PreCompact h1 "$ht" | run
 check "umbrella: hidden config folder skipped, repo inside worktree container wins" '[ -f "$sandbox/.claude/checkpoints/$fslug/h1.transcript.jsonl" ]'
 printf '{"type":"user","message":"x"}\n' > "$sandbox/empty.jsonl"
-uev PostCompact u3 "$sandbox/empty.jsonl" | run >/dev/null
+uev PostCompact u5 "$sandbox/empty.jsonl" | run >/dev/null
 check "umbrella: no project in transcript -> falls back to umbrella folder" '[ -f "$sandbox/.claude/checkpoints/$uslug/latest.md" ]'
+
+# --- one folder per session: a moved working directory keeps the pinned folder ------
+mkdir -p "$umb/delta" "$umb/_wt/feat2"; git -C "$umb/delta" init -q; git -C "$umb/_wt/feat2" init -q
+droot=$(git -C "$umb/delta" rev-parse --show-toplevel); dslug2=$(printf '%s' "$droot" | sed 's#[^A-Za-z0-9]#-#g')
+pev() { jq -nc --arg e "$1" --arg s "$2" --arg c "$3" --arg m "$full_u" '{hook_event_name:$e,source:"compact",session_id:$s,cwd:$c,transcript_path:"/nonexistent",compact_summary:$m}'; }
+pev SessionStart m1 "$umb/beta" | jq -c '.source="startup"' | run >/dev/null
+check "pin: a session started in a repo is pinned to its folder" '[ "$(basename "$(cat "$sandbox/.claude/checkpoints/.sessions/m1")")" = "$bslug" ]'
+pev PostCompact m1 "$umb/delta" | run >/dev/null
+check "pin: after a cd into another repo the summary still lands in the pinned folder" 'ls "$sandbox/.claude/checkpoints/$bslug/"*_m1.md >/dev/null 2>&1 && ! ls "$sandbox/.claude/checkpoints/$dslug2/"*_m1.md >/dev/null 2>&1'
+out=$(pev SessionStart m1 "$umb/delta" | run)
+check "pin: compact SessionStart names the pinned folder, not the new cwd" 'ctx "$out" | grep -qF -- "$bslug/" && ! ctx "$out" | grep -qF -- "$dslug2"'
+rm -r "$sandbox/.claude/checkpoints/$bslug"; pev PostCompact m1 "$umb/delta" | run >/dev/null
+check "pin: a pinned folder that was deleted is re-chosen, not resurrected" 'ls "$sandbox/.claude/checkpoints/$dslug2/"*_m1.md >/dev/null 2>&1'
+pev SessionStart m2 "$umb" | jq -c '.source="startup"' | run >/dev/null
+check "pin: an umbrella start pins nothing (the project is not known yet)" '[ ! -f "$sandbox/.claude/checkpoints/.sessions/m2" ]'
+# _wt (not hidden) is a worktree container too: the repo inside it wins over the folder.
+wt=$(git -C "$umb/_wt/feat2" rev-parse --show-toplevel); wslug=$(printf '%s' "$wt" | sed 's#[^A-Za-z0-9]#-#g')
+{ for f in _wt/feat2/1 _wt/feat2/2 alpha/1; do jq -nc --arg p "$umb/$f" '{type:"assistant",message:{content:[{type:"tool_use",input:{file_path:$p}}]}}'; done; } > "$sandbox/wt.jsonl"
+uev PreCompact w1 "$sandbox/wt.jsonl" | run
+check "umbrella: a repo inside a plain-named worktree container (_wt) wins" '[ -f "$sandbox/.claude/checkpoints/$wslug/w1.transcript.jsonl" ]'
+# The command's locate line reads the pin through $CLAUDE_CODE_SESSION_ID.
+line=$(grep -o 'p=~/.claude/checkpoints/.sessions/[^`]*echo "\$d";' "$CMDS/checkpoint.md")
+got=$(cd "$umb/delta" && HOME="$sandbox" CLAUDE_CODE_SESSION_ID=w1 bash -c "$line")
+check "/checkpoint's locate line uses the session's pinned folder" '[ "$(basename "$got")" = "$wslug" ]'
+got=$(cd "$umb/delta" && HOME="$sandbox" CLAUDE_CODE_SESSION_ID=fresh9 bash -c "$line")
+check "/checkpoint pins the folder it chose when none was pinned" '[ "$(basename "$got")" = "$dslug2" ] && [ "$(basename "$(cat "$sandbox/.claude/checkpoints/.sessions/fresh9")")" = "$dslug2" ]'
+got=$(cd "$umb/delta" && HOME="$sandbox" CLAUDE_CODE_SESSION_ID= bash -c "$line")
+check "/checkpoint without a session id falls back to the working directory" '[ "$(basename "$got")" = "$dslug2" ]'
+for f in summary brief; do check "/$f reads the pinned folder first" "grep -qF '.sessions/\$CLAUDE_CODE_SESSION_ID' \"$CMDS/$f.md\""; done
+rm -rf "$umb/delta" "$umb/_wt"
 
 # --- compliance check ---------------------------------------------------------
 cwd="/Volumes/Test Dir/compliance"; dir="$sandbox/.claude/checkpoints/$(printf '%s' "$cwd" | sed 's#[^A-Za-z0-9]#-#g')"

@@ -42,10 +42,12 @@ pick_project() {
     done | sort | uniq -c | sort -rn | while read -r _ name; do
       d="$2/$name"; [ -d "$d" ] || continue   # skip files like notes.md
       if r=$(git -C "$d" rev-parse --show-toplevel 2>/dev/null); then echo "$r"; break; fi
-      case "$name" in
-        (.*) [ -z "$3" ] && r=$(pick_project "$1" "$d" 1) && [ -n "$r" ] && { echo "$r"; break; } ;;
-        (*)  [ -z "$3" ] && { (cd "$d" && pwd -P); break; } ;;
-      esac
+      [ -n "$3" ] && continue
+      # A folder that is not a repo may be a worktree container under any name (.wt,
+      # _wt, worktrees): a repo one level down wins. Only a plain, non-hidden folder
+      # with no repo in it counts as a project itself.
+      r=$(pick_project "$1" "$d" 1); [ -n "$r" ] && { echo "$r"; break; }
+      case "$name" in (.*) ;; (*) (cd "$d" && pwd -P); break ;; esac
     done
 }
 # Judged from the last 20 MB of the transcript: entry cwds + file paths of tool calls.
@@ -71,6 +73,18 @@ else
   esac
 fi
 dir="$base/$(slugify "$root")"
+
+# One folder per session. A session moves between worktrees and projects as it works,
+# and keying every event by the cwd of the moment scattered one session's checkpoints
+# over ten folders, so the compact pointer named a stale one. The first folder that is
+# a real project (not an umbrella fallback) is pinned; every later event, and the
+# /checkpoint, /summary and /brief commands (via $CLAUDE_CODE_SESSION_ID), use it.
+pins="$base/.sessions"; pin="$pins/$session"; pinned=
+if [ "$session" != unknown ] && [ -f "$pin" ] && p=$(head -1 "$pin") && [ -d "$p" ]; then
+  dir=$p; umbrella=; pinned=1
+elif [ "$session" != unknown ] && { [ -z "$umbrella" ] || [ -n "$project" ]; }; then
+  mkdir -p "$pins" "$dir" && printf '%s\n' "$dir" > "$pin" && pinned=1
+fi
 
 mtime() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1"; }   # GNU first: BSD stat has no -c
 age() {   # "3h" / "2d" since the file was last written
@@ -110,6 +124,8 @@ case "$event" in
     # the original, so old ones would grow without bound.
     ls -t "$dir"/20*_*.md 2>/dev/null | tail -n +$((KEEP_DATED + 1)) | tr '\n' '\0' | xargs -0 rm -f
     find "$dir" -maxdepth 1 -name '*.transcript.jsonl' -mtime +"$TRANSCRIPT_DAYS" -delete 2>/dev/null
+    [ -n "$pinned" ] && touch "$pin"   # a long-lived session keeps its pin past the cutoff
+    find "$pins" -type f -mtime +"$TRANSCRIPT_DAYS" -delete 2>/dev/null
     [ ${#missing[@]} -gt 0 ] && jq -n --arg m "Checkpoint saved, but the compact summary is missing: ${missing[*]}. See $dir/latest.md" '{systemMessage:$m}'
     ;;
   SessionStart)
@@ -180,9 +196,16 @@ case "$event" in
       # worked on, and session ids are unique, so this cannot pick up a stranger's file.
       # SessionStart can fire before PostCompact has written the summary, so the
       # transcript PreCompact saved is the fallback way to find this session's folder.
-      own=$(ls -t "$base"/*/*_"$session".md 2>/dev/null | head -1)
-      raw=$(ls -t "$base"/*/"$session".transcript.jsonl 2>/dev/null | head -1)
-      if [ -n "$own" ]; then dir=$(dirname "$own"); elif [ -n "$raw" ]; then dir=$(dirname "$raw"); fi
+      # A pinned session looks only in its own folder: the hardlinked transcripts in old
+      # folders share one mtime, so a search across folders could name any of them.
+      if [ -n "$pinned" ]; then
+        own=$(ls -t "$dir"/*_"$session".md 2>/dev/null | head -1)
+        raw=$dir/$session.transcript.jsonl; [ -f "$raw" ] || raw=
+      else
+        own=$(ls -t "$base"/*/*_"$session".md 2>/dev/null | head -1)
+        raw=$(ls -t "$base"/*/"$session".transcript.jsonl 2>/dev/null | head -1)
+        if [ -n "$own" ]; then dir=$(dirname "$own"); elif [ -n "$raw" ]; then dir=$(dirname "$raw"); fi
+      fi
       manual=$( [ -f "$dir/CHECKPOINT.md" ] && echo "$dir/CHECKPOINT.md")
       # latest.md is whichever session compacted last: only claim it if it is ours.
       [ -z "$own" ] && grep -qF "session: $session " "$dir/latest.md" 2>/dev/null && own="$dir/latest.md"
