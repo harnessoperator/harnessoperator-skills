@@ -190,7 +190,7 @@ case "$event" in
       raw=${raw:-none}
       ctx="Context was just compacted. Checkpoint for this session: ${own:-"not written yet; it will be $dir/latest.md"}."
       [ -n "$manual" ] && ctx="$ctx A manual /checkpoint file also exists: $manual. Read both; it may be newer or more structured."
-      ctx="$ctx Full pre-compact transcript: $raw. Before continuing: re-verify live state (git status, branches, PRs, servers) against the checkpoint; if a detail is missing from the summary, grep the transcript instead of guessing."
+      ctx="$ctx Full pre-compact transcript: $raw. Before continuing: re-verify live state (git status, branches, PRs, servers) against the checkpoint; if a detail is missing from the summary, grep the transcript instead of guessing. If you were in the middle of the work, carry on from Resume here without waiting to be told; stop only for a step the user owns (merge, deploy, publish, a real choice)."
       dec=$(decisions "$dir"); [ -n "$dec" ] && ctx="$ctx $dec"
       # A summary paraphrases the task; the /brief file keeps the user's own words and the
       # agreed "Done means". The age lets the model tell this task's brief from an old one.

@@ -4,6 +4,7 @@
 #   hooks/checkpoint.sh             -> ~/.claude/hooks/harnessoperator/checkpoint.sh
 #   hooks/evidence-gate.sh          -> ~/.claude/hooks/harnessoperator/evidence-gate.sh (Stop)
 #   hooks/brief-guard.sh            -> ~/.claude/hooks/harnessoperator/brief-guard.sh (PreToolUse)
+#   hooks/context-watch.sh          -> ~/.claude/hooks/harnessoperator/context-watch.sh (Stop)
 #   scripts/*.sh                    -> ~/.claude/hooks/harnessoperator/ (helpers the commands run)
 #   hook wiring                     -> ~/.claude/settings.json (merged, never replaced)
 #   compact/compact-instructions.md -> ~/.claude/CLAUDE.md (between marker comments)
@@ -16,6 +17,7 @@ claude="$HOME/.claude"
 hook="$claude/hooks/harnessoperator/checkpoint.sh"
 gate="$claude/hooks/harnessoperator/evidence-gate.sh"
 guard="$claude/hooks/harnessoperator/brief-guard.sh"
+watch="$claude/hooks/harnessoperator/context-watch.sh"
 settings="$claude/settings.json"
 claude_md="$claude/CLAUDE.md"
 stamp=$(date +%Y%m%d-%H%M%S)
@@ -45,6 +47,7 @@ done
 cp "$repo/hooks/checkpoint.sh" "$hook"; chmod +x "$hook"; say "hook: $hook"
 cp "$repo/hooks/evidence-gate.sh" "$gate"; chmod +x "$gate"; say "hook: $gate"
 cp "$repo/hooks/brief-guard.sh" "$guard"; chmod +x "$guard"; say "hook: $guard"
+cp "$repo/hooks/context-watch.sh" "$watch"; chmod +x "$watch"; say "hook: $watch"
 for f in "$repo"/scripts/*.sh; do
   cp "$f" "$(dirname "$hook")/"; chmod +x "$(dirname "$hook")/$(basename "$f")"; say "helper: $(basename "$f")"
 done
@@ -57,7 +60,7 @@ printf '%s\n' "$repo" > "$(dirname "$hook")/source"
 backup "$settings"
 [ -f "$settings" ] || echo '{}' > "$settings"
 tmp=$(mktemp)
-jq --arg cmd "$hook" --arg gate "$gate" --arg guard "$guard" '
+jq --arg cmd "$hook" --arg gate "$gate" --arg guard "$guard" --arg watch "$watch" '
   def wire($event; $matcher; $timeout; $c):
     .hooks[$event] = (
       ((.hooks[$event] // [])
@@ -70,9 +73,10 @@ jq --arg cmd "$hook" --arg gate "$gate" --arg guard "$guard" '
   | wire("PostCompact";  null;              30; $cmd)
   | wire("SessionStart"; "compact|startup"; 10; $cmd)
   | wire("Stop";         null;              10; $gate)
+  | wire("Stop";         null;              10; $watch)
   | wire("PreToolUse";   "Edit|Write|MultiEdit|NotebookEdit|mcp__.*ctx_patch"; 10; $guard)
 ' "$settings" > "$tmp" && mv "$tmp" "$settings"
-say "hooks: PreCompact, PostCompact, SessionStart (compact|startup), Stop (evidence gate), PreToolUse (brief guard) in $settings"
+say "hooks: PreCompact, PostCompact, SessionStart (compact|startup), Stop (evidence gate, context watch), PreToolUse (brief guard) in $settings"
 
 # 4. Compact instructions. Replace our own marked block; never touch a hand-written one.
 touch "$claude_md"

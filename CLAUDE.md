@@ -14,7 +14,7 @@ bash tests/test-checkpoint.sh
 
 ## Layout
 
-`commands/` (17 files) · `compact/` (1 file) · `docs/` (1 file) · `hooks/` (3 files) · `scripts/` (10 files) · `tests/` (1 file)
+`commands/` (17 files) · `compact/` (1 file) · `docs/` (1 file) · `hooks/` (4 files) · `scripts/` (10 files) · `tests/` (1 file)
 
 ## Where the detail is
 
