@@ -129,6 +129,7 @@ own entries, and backs up every file it changes first
 | `hooks/checkpoint.sh` | `~/.claude/hooks/harnessoperator/checkpoint.sh` |
 | `hooks/evidence-gate.sh` | `~/.claude/hooks/harnessoperator/evidence-gate.sh` |
 | `hooks/brief-guard.sh` | `~/.claude/hooks/harnessoperator/brief-guard.sh` |
+| `hooks/context-watch.sh` | `~/.claude/hooks/harnessoperator/context-watch.sh` |
 | `scripts/context-inventory.sh` | `~/.claude/hooks/harnessoperator/context-inventory.sh` (run by `/context-audit`, not a hook) |
 | `scripts/compact-check.sh` | `~/.claude/hooks/harnessoperator/compact-check.sh` (run by `/compact-check`, not a hook) |
 | `scripts/lesson-search.sh` | `~/.claude/hooks/harnessoperator/lesson-search.sh` (run by `/lesson`, not a hook) |
@@ -621,9 +622,17 @@ Set these in the `env` block of `~/.claude/settings.json`:
 | `HO_EVIDENCE_GATE` | `on` | `off` disables the evidence gate |
 | `HO_BRIEF_GUARD` | `on` | `off` lets edits through to the brief's "Don't touch" paths |
 
+| `HO_CHECKPOINT_AT` | `250000` | Context size in tokens at which the context watch asks the session to write its checkpoint before auto-compaction |
+
 ```json
 { "env": { "HO_CHECKPOINT_KEEP": "20", "HO_CHECKPOINT_DAYS": "30" } }
 ```
+
+The context watch only works if Claude Code compacts on its own a little later. It does that
+when a model's context reaches `modelSettings.<model id>.autoCompactWindow` in the same file,
+for example `{ "modelSettings": { "claude-opus-5-5": { "autoCompactWindow": 300000 } } }`.
+Keep it above `HO_CHECKPOINT_AT`, so the checkpoint is written first and the compaction then
+happens mid-turn without stopping the work.
 
 `CHECKPOINT.md`, its archived `CHECKPOINT-<date>.md` copies and `latest.md` are never pruned.
 

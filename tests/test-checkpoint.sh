@@ -711,7 +711,7 @@ check "doctor: gate switched off in settings -> WARN with an ask fix" 'printf "%
 check "doctor: a hook whose script is gone -> WARN dead-hook with an ask fix" 'printf "%s\n" "$out" | grep -q "^WARN dead-hook.*/nowhere/gone.sh" && printf "%s\n" "$out" | grep -qF "remove-hook '"'"'bash /nowhere/gone.sh'"'"'"'
 cure unset-env HO_EVIDENCE_GATE >/dev/null; cure remove-hook "bash /nowhere/gone.sh" >/dev/null
 check "cure unset-env + remove-hook: only those removed, settings backed up" \
-  'doc | tail -1 | grep -q "0 fail, 0 warn" && [ "$(jq -r .env.KEEP "$DS")" = 1 ] && [ "$(jq "[.hooks.Stop[].hooks[]] | length" "$DS")" = 1 ] && ls "$DS".bak-harnessoperator-* >/dev/null 2>&1'
+  'doc | tail -1 | grep -q "0 fail, 0 warn" && [ "$(jq -r .env.KEEP "$DS")" = 1 ] && [ "$(jq "[.hooks.Stop[].hooks[]] | length" "$DS")" = 2 ] && ls "$DS".bak-harnessoperator-* >/dev/null 2>&1'
 check "cure unset-env: refuses a variable that isn't HO_*" '! cure unset-env PATH 2>/dev/null'
 cp "$DS" "$sandbox/ds-good"; printf '{broken' > "$DS"; out=$(doc)
 check "doctor: unparseable settings.json -> FAIL with an ask restore fix" 'printf "%s\n" "$out" | grep -q "^FAIL settings" && printf "%s\n" "$out" | grep -qF "cure.sh restore-settings"'
@@ -767,6 +767,27 @@ check "/adventure writes a forbidden list and never merges, deploys, publishes o
 for s in "In progress" "Not started" "State of the world" "Resume here"; do
   check "hook's required section '$s' is named in compact instructions" "grep -qF '$s' \"$REPO/compact/compact-instructions.md\" && grep -qF '\"$s\"' \"$HOOK\""
 done
+
+# --- context-watch.sh: asks once per crossing, re-arms after a compaction ------
+CW="$REPO/hooks/context-watch.sh"
+check "context-watch.sh: executable, bash -n" '[ -x "$CW" ] && bash -n "$CW"'
+cwt="$sandbox/cw.jsonl"
+usage() { printf '{"type":"assistant","message":{"usage":{"input_tokens":%s,"cache_read_input_tokens":%s,"cache_creation_input_tokens":0}}}\n' "$1" "$2" >> "$cwt"; }
+cw() { jq -nc --arg t "$cwt" '{hook_event_name:"Stop",session_id:"cw1",transcript_path:$t,stop_hook_active:false}' | HOME="$sandbox" "$SH" "$CW"; }
+: > "$cwt"; usage 1000 100000; out=$(cw)
+check "context-watch: under the mark -> silent" '[ -z "$out" ]'
+usage 2000 260000
+printf '{"type":"assistant","isSidechain":true,"message":{"usage":{"input_tokens":1,"cache_read_input_tokens":1}}}\n' >> "$cwt"
+out=$(cw)
+check "context-watch: over the mark -> blocks once with the checkpoint steps (sidechain ignored)" 'jq -e ".decision==\"block\" and (.reason|test(\"262k\")) and (.reason|test(\"checkpoint.md steps 1 to 5\"))" <<<"$out" >/dev/null'
+out=$(cw)
+check "context-watch: same crossing again -> silent" '[ -z "$out" ]'
+usage 1000 50000; out=$(cw); usage 1000 270000; out2=$(cw)
+check "context-watch: after a compaction the next crossing asks again" '[ -z "$out" ] && jq -e ".decision==\"block\"" <<<"$out2" >/dev/null'
+out=$(echo 'not json' | HOME="$sandbox" "$SH" "$CW"; echo "rc=$?")
+check "context-watch: garbage stdin -> rc=0, no output" '[ "$out" = "rc=0" ]'
+out=$(HO_CHECKPOINT_AT=999999999 cw)
+check "context-watch: HO_CHECKPOINT_AT raises the mark" '[ -z "$out" ]'
 
 echo; echo "passed $pass, failed $fail"
 [ $fail -eq 0 ]
