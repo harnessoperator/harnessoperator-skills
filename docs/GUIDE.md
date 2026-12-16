@@ -64,7 +64,8 @@ transcript as a hardlink. **PostCompact** saves the summary as a dated checkpoin
 `latest.md`. **SessionStart** points the fresh context at *its own* checkpoint.
 
 - Summaries must have In progress, Not started, State of the world and Resume here. A
-  summary missing one is marked `INCOMPLETE`, with a warning.
+  missing one is filled by the hook (from Pending Tasks, Optional Next Step and live
+  git) and marked `FILLED`; only one it can't fill marks it `INCOMPLETE`, with a warning.
 - One folder per project, outside the repo, readable only by you.
 - Always exits 0, so a failure can never block a compaction.
 

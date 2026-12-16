@@ -10,8 +10,9 @@ as existing unless you saw it.
 - **Pending Tasks** → split into **In progress** (each item: exact stopping
   point, very next command or edit, blocker) and **Not started** (priority
   order). Always write all four headings (In progress, Not started, State of
-  the world, Resume here), with "None" under any that are empty: the hook flags
-  a summary that is missing one as INCOMPLETE.
+  the world, Resume here) as literal `## ` headings with exactly those words,
+  with "None" under any that are empty. The hook can only patch a missing one
+  from your other sections and git; your own version is always better.
 - **Current Work** → end it with **State of the world** (each repo: branch,
   clean/dirty, pushed/unpushed; open PRs; servers and ports; background jobs;
   deployed vs local version) and **Resume here** (3 numbered steps, plus the

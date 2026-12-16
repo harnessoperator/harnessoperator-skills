@@ -109,13 +109,61 @@ case "$event" in
     # Compaction runs unattended, so check here that it obeyed Compact instructions.
     missing=()
     for s in "${REQUIRED_SECTIONS[@]}"; do grep -qi -- "$s" <<<"$summary" || missing+=("$s"); done
+    # The compaction model often keeps its own fixed layout (Pending Tasks, Current Work,
+    # Optional Next Step) and drops our headings: 89 of 198 summaries in one week. The
+    # content is usually there under its own names, so fill the gaps here instead of only
+    # warning: re-head the model's sections, and read State of the world from git live.
+    fill=; filled=()
+    if [ ${#missing[@]} -gt 0 ]; then
+      # section <regex>: body under the first heading matching it, up to the next heading
+      # of the same or a higher level. The model writes its nine sections either as
+      # markdown headings or as numbered lines ("7. **Pending Tasks:** ..."); only those
+      # nine names count as numbered headings, so a numbered list inside a body doesn't.
+      section() { awk -v re="$1" '
+          function canon(l) { return l ~ /^(#+ +)?[0-9]+\. +(\*\*)?(primary request|key technical|files and code|errors and fix|problem solving|all user messages|pending tasks|current work|optional next step)/ }
+          /^<\/?summary>$/ { next }   # the model wraps its text in <summary> tags
+          { l = tolower($0); h = match($0, /^#+ /) ? RLENGTH - 1 : 0 }
+          on && (canon(l) || (h && h <= lvl)) { exit }
+          !on && (h || canon(l)) && l ~ re { on = 1; lvl = h ? h : 2
+            if (!h && length($0) > 40) print   # text after a numbered title on the same line
+            next }
+          on' <<<"$summary"; }
+      has() { case " ${missing[*]} " in (*" $1 "*) return 0 ;; esac; return 1; }
+      if has "In progress" || has "Not started"; then
+        b=$(section 'pending tasks')
+        [ -n "$b" ] && fill+=$'\n## In progress / Not started\n_(filled by the checkpoint hook from "Pending Tasks"; the summary did not split them)_\n'"$b"$'\n' && filled+=("In progress" "Not started")
+      fi
+      if has "State of the world"; then
+        # Repos: the working directory plus every existing path the summary names.
+        repos=$( { echo "$cwd"; grep -oE '(~|/)[A-Za-z0-9._@+-][A-Za-z0-9._@+/-]*' <<<"$summary" | sed "s#^~#$HOME#" | sort -u | head -60; } |
+          while read -r p; do
+            while [ -n "$p" ] && [ "$p" != / ] && [ ! -e "$p" ]; do p=$(dirname "$p"); done
+            [ -d "$p" ] || p=$(dirname "$p")
+            git -C "$p" rev-parse --show-toplevel 2>/dev/null
+          done | awk '!seen[$0]++' | head -6)
+        b=; while read -r r; do [ -n "$r" ] || continue
+          b+="- \`$r\`: $(git -C "$r" status -sb --untracked-files=no 2>/dev/null | head -1) · $(git -C "$r" status --porcelain --untracked-files=no 2>/dev/null | wc -l | tr -d ' ') changed · head $(git -C "$r" log -1 --format='%h %s' 2>/dev/null | cut -c1-70)"$'\n'
+        done <<<"$repos"
+        [ -n "$b" ] || b=$'- No git repository named in the summary or the working directory.\n'
+        fill+=$'\n## State of the world\n_(filled by the checkpoint hook from live git at compaction time; servers, PRs and deploys not checked)_\n'"$b"
+        filled+=("State of the world")
+      fi
+      if has "Resume here"; then
+        b=$(section 'next step'); [ -n "$b" ] || b=$(section 'current work')
+        [ -n "$b" ] && fill+=$'\n## Resume here\n'"_(filled by the checkpoint hook from the summary's own next step)_"$'\n'"$b"$'\n' && filled+=("Resume here")
+      fi
+      left=(); for s in "${missing[@]}"; do case " ${filled[*]} " in (*" $s "*) ;; (*) left+=("$s") ;; esac; done
+      missing=("${left[@]}")
+    fi
     file="$dir/${stamp}_${session}.md"
     {
       echo "# Checkpoint — $cwd — $stamp"
       echo "session: $session · trigger: $(field .trigger)"
+      [ ${#filled[@]} -gt 0 ] && echo "FILLED — the hook added: $(IFS=,; echo "${filled[*]}" | sed 's/,/, /g') (see the end)."
       [ ${#missing[@]} -gt 0 ] && echo "INCOMPLETE — summary is missing: $(IFS=,; echo "${missing[*]}" | sed 's/,/, /g'). Grep the transcript for these."
       echo
       echo "$summary"
+      [ -n "$fill" ] && printf '\n---\n%s' "$fill"
     } > "$file"
     # latest.md is what /summary reads: drop the model's <analysis> scratchpad
     # (~20% of the size, no resume value). The dated file keeps it.

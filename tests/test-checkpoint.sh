@@ -181,10 +181,29 @@ rm -rf "$umb/delta" "$umb/_wt"
 # --- compliance check ---------------------------------------------------------
 cwd="/Volumes/Test Dir/compliance"; dir="$sandbox/.claude/checkpoints/$(printf '%s' "$cwd" | sed 's#[^A-Za-z0-9]#-#g')"
 out=$(post s6 $'## Goal\nx\n## Resume here\n1. y')
-check "summary missing sections: latest.md marked INCOMPLETE, names them" 'grep -q "^INCOMPLETE.*In progress, Not started, State of the world" "$dir/latest.md"'
+check "summary missing sections: latest.md marked INCOMPLETE, names the ones it could not fill" 'grep -q "^INCOMPLETE — summary is missing: In progress, Not started\. " "$dir/latest.md"'
+check "summary missing State of the world: the hook fills it even with no repo" 'grep -q "^FILLED — the hook added: State of the world " "$dir/latest.md" && grep -q "^- No git repository" "$dir/latest.md"'
 check "summary missing sections: systemMessage warns user" 'jq -e ".systemMessage|test(\"missing\")" <<<"$out" >/dev/null'
 out=$(post s6 $'In progress: None\nNot started: None\nState of the world: clean\nResume here: 1.')
 check "complete summary: no INCOMPLETE, no warning" '! grep -q INCOMPLETE "$dir/latest.md" && [ -z "$out" ]'
+# The compaction model's own numbered layout: the hook re-heads its sections and reads
+# State of the world from the repo the summary names.
+frepo="$sandbox/fillrepo"; git init -q "$frepo" && git -C "$frepo" -c user.email=t@t -c user.name=t commit -q --allow-empty -m "fill base"
+out=$(post s7 "<summary>
+1. Primary Request and Intent: build it in \`$frepo/src/a.py\`
+7. **Pending Tasks:**
+   - finish the parser
+   1. a numbered item that is not a heading
+8. Current Work: the parser
+9. **Optional Next Step:**
+   run the tests
+</summary>")
+check "numbered layout: all four sections filled, no INCOMPLETE, no warning" 'grep -q "^FILLED — the hook added: In progress, Not started, State of the world, Resume here" "$dir/latest.md" && ! grep -q INCOMPLETE "$dir/latest.md" && [ -z "$out" ]'
+check "numbered layout: Pending Tasks body kept whole, stops at the next section" 'sed -n "/^## In progress \/ Not started/,/^## State/p" "$dir/latest.md" | grep -q "numbered item that is not" && ! sed -n "/^## In progress \/ Not started/,/^## State/p" "$dir/latest.md" | grep -q "Current Work"'
+check "numbered layout: State of the world names the repo from the summary" 'grep -qF "$(cd "$frepo" && pwd -P)\`" "$dir/latest.md" && grep -q "head [0-9a-f]* fill base" "$dir/latest.md"'
+check "numbered layout: Resume here from the next step, without the summary tags" 'sed -n "/^## Resume here/,\$p" "$dir/latest.md" | grep -q "run the tests" && ! sed -n "/^---$/,\$p" "$dir/latest.md" | grep -q "summary>"'
+out=$(post s8 $'## 7. Pending Tasks\n### Not yet\n- heading body\n## 8. Current Work\n- not this')
+check "markdown layout: a subheading stays inside the section, the next ## ends it" 'sed -n "/^## In progress \/ Not started/,/^## State/p" "$dir/latest.md" | grep -q "heading body" && ! sed -n "/^## In progress \/ Not started/,/^## State/p" "$dir/latest.md" | grep -q "not this"'
 
 # --- retention ----------------------------------------------------------------
 full=$'In progress\nNot started\nState of the world\nResume here'
