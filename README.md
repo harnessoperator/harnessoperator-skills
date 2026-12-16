@@ -588,7 +588,14 @@ Turn it off for one session with `HO_EVIDENCE_GATE=off`.
 - **Umbrella folders split by project.** A session started in a non-repo folder that
   holds many projects (`~/code` with `api/`, `web/`, …) is filed under the project it
   touched most, judged from the transcript's file paths and working directories. A new
-  session there is pointed at the three newest project checkpoints below it.
+  session there is pointed at the three newest project checkpoints below it. A
+  worktree container under any name (`.wt`, `_wt`, `worktrees`) is looked inside, so
+  the repo in it wins over the container.
+- **One folder per session.** The first project folder a session gets is pinned in
+  `~/.claude/checkpoints/.sessions/<session id>`. Every later compaction, and the
+  `/checkpoint`, `/summary` and `/brief` commands (through `$CLAUDE_CODE_SESSION_ID`),
+  use it even after the session moves to another worktree or project, so one session's
+  checkpoints never scatter. A pinned folder that was deleted is chosen afresh.
 - **Project picking at session start.** When the folder holds two or more git repos,
   a new session is told it is a workspace, not a project. Before its first edit or
   command, it settles which project the task is in: from your message if it names one
