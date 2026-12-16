@@ -23,10 +23,10 @@ Steps:
 
 2. **No checkpoint (neither file exists):** read `~/.claude/commands/checkpoint.md` and follow it exactly, but skip its step 6 (the print). Then go to step 4 using the file it wrote.
 
-3. **A checkpoint exists:** read both files if both exist.
+3. **A checkpoint exists:** get it from `bash ~/.claude/hooks/harnessoperator/checkpoint-own.sh --print`, which prints only this session's files and names the rest. Don't open the files it lists as `other:` unless the user asked to resume that work, nor `unattributed:` ones unless this conversation or its compact summary shows this session wrote it.
    - Use `CHECKPOINT.md` as the backbone, since it is structured and verified.
    - Take from `latest.md` anything newer.
-   - **Only this session's work goes in the summary.** If the `session:` line of `latest.md` or `CHECKPOINT.md` is not this session (`$CLAUDE_CODE_SESSION_ID`), that file is another session's: show none of its items, and name it in one line under Drift (`Other session <id8>: <path>`), unless the user asked to resume that work. A `CHECKPOINT.md` with no `session:` line predates this rule: use it only if its Goal is this session's task.
+   - **Only this session's work goes in the summary.** Each `other:` or `unattributed:` line becomes one line under Drift (`Other session <id8>: <path>`), never items. If nothing is `own:`, treat it as step 2 (no checkpoint).
    - If this conversation already holds the compact summary (it begins "This session is being continued…"), skip reading `latest.md`; it is the same text.
    - Add any work in this conversation that happened after the newest timestamp.
    - If `$d/DECISIONS.md` exists, take its active decisions: `bash ~/.claude/hooks/harnessoperator/decision-log.sh list`.

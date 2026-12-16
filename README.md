@@ -130,6 +130,7 @@ own entries, and backs up every file it changes first
 | `hooks/evidence-gate.sh` | `~/.claude/hooks/harnessoperator/evidence-gate.sh` |
 | `hooks/brief-guard.sh` | `~/.claude/hooks/harnessoperator/brief-guard.sh` |
 | `hooks/context-watch.sh` | `~/.claude/hooks/harnessoperator/context-watch.sh` |
+| `hooks/checkpoint-guard.sh` | `~/.claude/hooks/harnessoperator/checkpoint-guard.sh` (PreToolUse: decision IDs only via `decision-log.sh add`; a `CHECKPOINT.md` must carry this session's id) |
 | `scripts/context-inventory.sh` | `~/.claude/hooks/harnessoperator/context-inventory.sh` (run by `/context-audit`, not a hook) |
 | `scripts/compact-check.sh` | `~/.claude/hooks/harnessoperator/compact-check.sh` (run by `/compact-check`, not a hook) |
 | `scripts/lesson-search.sh` | `~/.claude/hooks/harnessoperator/lesson-search.sh` (run by `/lesson`, not a hook) |

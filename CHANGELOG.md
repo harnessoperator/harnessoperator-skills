@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **New hook `checkpoint-guard.sh` (PreToolUse) enforces two checkpoint rules in code.** An edit, write or shell command that adds a numbered `## D<n>` heading to a `DECISIONS.md` by hand is refused with the `decision-log.sh add` command to use; superseding an entry still works. A `CHECKPOINT.md` written without `session: <this session>` is refused. `HO_CHECKPOINT_GUARD=off` disables it; `/doctor` checks it.
+- **New `scripts/checkpoint-own.sh`:** sorts a checkpoint folder's files by their `session:` line and prints only this session's. `/checkpoint` and `/summary` take their sources from it, so another session's work is named, never merged in.
+
 - **Fix: sessions opened in the same non-repo folder shared one checkpoint folder.** Nine unrelated sessions started in one website folder all wrote there: `/summary` showed one session another's in-progress work, `/checkpoint` carried those sections forward, and two sessions both logged a D20. Outside a git repo, each session now gets its own folder (`<folder-slug>--session-<id8>`) unless it works in a project below it; repos still share one folder per project. New `scripts/checkpoint-dir.sh` is the one place the commands ask for the folder.
 - **`/checkpoint` and `/summary` keep to this session's work.** `CHECKPOINT.md` records its `session:`; another session's file is named in one line, never merged in.
 - **`decision-log.sh add` numbers decisions under a lock**, so sessions logging at once never get the same ID; `check` (and a warning in `list` and at session start) names IDs used twice.
