@@ -171,8 +171,9 @@ every auto-compact. You'll notice it in three places:
 
 - After a compact, the session is told where its checkpoint and full transcript are,
   so it re-checks instead of guessing.
-- If the summary skipped a required section, you get a warning, and the file is marked
-  `INCOMPLETE`.
+- If the summary skipped a required section, the hook fills it from the summary's own
+  sections (Pending Tasks, Optional Next Step) and from live git, and marks the file
+  `FILLED`. Only a section it can't fill marks the file `INCOMPLETE`, with a warning.
 - Opening a new session in a project that has a checkpoint adds one cheap line to the
   context: `Last work checkpoint for this project: … (2d old)`. The file itself isn't
   loaded.
@@ -679,7 +680,8 @@ checkpoints stay in `~/.claude/checkpoints/`; delete that folder to remove them 
 | Anything seems off, or nothing happens | Run `/doctor`. It checks the install, wiring and settings, and `/cure` fixes what it finds. |
 | Nothing appears in `~/.claude/checkpoints/` after a compact | Hooks load at session start, so start a new session after installing. Confirm the entries with `jq .hooks ~/.claude/settings.json`. |
 | `latest.md` says `EMPTY SUMMARY` | Your Claude Code version passes no summary to `PostCompact`. The file lists the keys it did receive. Please open an issue with them. |
-| `latest.md` says `INCOMPLETE` | The model skipped a required section. The full transcript is beside it, so grep there for the missing details. |
+| `latest.md` says `FILLED` | The model skipped a required section and the hook rebuilt it (from the end of the file). Its State of the world covers git only, not servers or PRs. |
+| `latest.md` says `INCOMPLETE` | The model skipped a required section and the hook had nothing to fill it from. The full transcript is beside it, so grep there for the missing details. |
 | `/summary` reports drift | The checkpoint is older than the code. Run `/checkpoint`. |
 | Two different folders map to one slug | Paths that differ only in punctuation (`a.b`, `a-b`) share a slug. This is a known limitation. |
 
