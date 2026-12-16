@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Fix: sessions opened in the same non-repo folder shared one checkpoint folder.** Nine unrelated sessions started in one website folder all wrote there: `/summary` showed one session another's in-progress work, `/checkpoint` carried those sections forward, and two sessions both logged a D20. Outside a git repo, each session now gets its own folder (`<folder-slug>--session-<id8>`) unless it works in a project below it; repos still share one folder per project. New `scripts/checkpoint-dir.sh` is the one place the commands ask for the folder.
+- **`/checkpoint` and `/summary` keep to this session's work.** `CHECKPOINT.md` records its `session:`; another session's file is named in one line, never merged in.
+- **`decision-log.sh add` numbers decisions under a lock**, so sessions logging at once never get the same ID; `check` (and a warning in `list` and at session start) names IDs used twice.
+
 ## 0.5.0 — 2026-12-16
 
 **Start from an idea, explore in parallel.** New since 0.4.0: `/idea` takes an idea in your own words to a researched plan and a definition of done you approve before anything is built, and `/adventure` sends a swarm of `/try` agents into different unexplored territories at once. Seventeen commands and three hooks in all, still only bash and jq. 280 tests, run on macOS for this release.

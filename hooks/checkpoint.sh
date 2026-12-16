@@ -96,6 +96,12 @@ else
   esac
 fi
 dir="$base/$(slugify "$root")"
+# A folder that is not a repo, with no project found below it, says nothing about the
+# task: many sessions get opened in the same unrelated folder, and sharing its slug mixed
+# their checkpoints and decision IDs. Such a session gets a folder of its own, named like
+# scripts/checkpoint-dir.sh names it, and is not pinned there: it may still move into a
+# real project, which then becomes its folder.
+[ -n "$umbrella" ] && [ -z "$project" ] && [ "$session" != unknown ] && dir="$dir--session-${session:0:8}"
 
 # One folder per session. A session moves between worktrees and projects as it works,
 # and keying every event by the cwd of the moment scattered one session's checkpoints
@@ -208,6 +214,9 @@ case "$event" in
       [ -f "$f" ] || return 0
       all=$(grep -c '^## D[0-9]' "$f"); old=$(grep -ciE '^- \*\*Status:\*\* *superseded' "$f")
       [ $((all - old)) -gt 0 ] && echo "$((all - old)) settled decisions for this project: $f. Check it before reopening a choice."
+      # Two sessions numbering at once left the same ID twice before add took a lock.
+      local d; d=$(grep -oE '^## D[0-9]+' "$f" | sort | uniq -d | sed 's/^## //' | paste -sd ' ' -)
+      [ -n "$d" ] && echo "DECISIONS.md uses an ID twice ($d): run 'bash ~/.claude/hooks/harnessoperator/decision-log.sh check' and renumber the later entry."
     }
     # A definition of done (/define-done) is per session: done/<session-id>.md. Only the
     # status is read here; the criteria stay on disk until the model reads them.
@@ -236,10 +245,14 @@ case "$event" in
         # match on the physical cwd. shortcut: the prefix also catches a sibling like
         # "<cwd>-old", harmless.
         p=$(slugify "$(cd "$cwd" 2>/dev/null && pwd -P || echo "$cwd")")
-        recent=$(ls -t "$base/$p"-*/CHECKPOINT.md "$base/$p"-*/latest.md 2>/dev/null \
+        recent=$(ls -t "$base/$p"-*/CHECKPOINT.md "$base/$p"-*/latest.md 2>/dev/null | grep -v -- "^$base/$p--session-" \
           | while IFS= read -r f; do d=$(dirname "$f"); case " $seen " in (*" $d "*) continue ;; esac
               seen="$seen $d"; echo "$f ($(age "$f") old)"; done | head -3 | paste -sd ';' - | sed 's/;/; /g')
         [ -n "$recent" ] && ctx="${ctx:+$ctx }Newest checkpoints of projects inside this folder: $recent."
+        # Earlier sessions opened right here kept their own folders; name only the newest,
+        # as someone else's work unless the user resumes it.
+        other=$(ls -t "$base/$p"--session-*/CHECKPOINT.md "$base/$p"--session-*/latest.md 2>/dev/null | grep -v -- "--session-${session:0:8}/" | head -1)
+        [ -n "$other" ] && ctx="${ctx:+$ctx }This folder is not a git repo, so each session here keeps its own checkpoints (this one: $dir). Newest from another session: $other ($(age "$other") old)."
         [ -n "$ctx" ] && ctx="$ctx Read one only if the user resumes earlier work or runs /summary."
         # A folder holding several repos is a workspace, not a project: the work belongs to
         # one of them, and its CLAUDE.md, tests and checkpoint folder only apply once the

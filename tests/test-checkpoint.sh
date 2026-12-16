@@ -4,6 +4,7 @@
 # Usage: bash tests/test-checkpoint.sh   (exit 0 = all pass). Needs bash, jq, git.
 
 REPO=$(cd "$(dirname "$0")/.." && pwd)
+unset CLAUDE_CODE_SESSION_ID   # set inside a Claude session; tests pass it explicitly
 HOOK="$REPO/hooks/checkpoint.sh"
 CMDS="$REPO/commands"
 SH=${SH:-bash}   # SH=/bin/bash runs everything under macOS's stock bash 3.2
@@ -20,8 +21,9 @@ run() { HOME="$sandbox" "$SH" "$HOOK"; }   # stdin = JSON payload
 ev()  { jq -nc --arg e "$1" --arg s "$2" --arg c "$cwd" '{hook_event_name:$e,source:"compact",session_id:$s,cwd:$c}'; }
 ctx() { jq -r .hookSpecificOutput.additionalContext <<<"$1"; }
 
-cwd="/Volumes/Test Dir/my.project"              # spaces + dots exercise the slug rule
-slug=$(printf '%s' "$cwd" | sed 's#[^A-Za-z0-9]#-#g')
+# A repo, so sessions share its folder; spaces + dots exercise the slug rule.
+cwd="$sandbox/Test Dir/my.project"; mkdir -p "$cwd"; git -C "$cwd" init -q
+slug=$(git -C "$cwd" rev-parse --show-toplevel | sed 's#[^A-Za-z0-9]#-#g')
 dir="$sandbox/.claude/checkpoints/$slug"
 transcript="$sandbox/transcript.jsonl"
 printf '{"type":"user","message":"hello"}\n' > "$transcript"
@@ -38,7 +40,7 @@ out=$(ev SessionStart s1 | run); rc=$?
 check "SessionStart w/o checkpoint: rc=0, no output" '[ $rc -eq 0 ] && [ -z "$out" ]'
 echo '{"hook_event_name":"Stop","cwd":"/junk/a"}' | run; echo 'not json' | run 2>/dev/null; rc=$?
 check "garbage stdin: rc=0 (never blocks compaction)" '[ $rc -eq 0 ]'
-check "unknown event / garbage / SessionStart create no folders" '[ ! -d "$sandbox/.claude/checkpoints" ]'
+check "unknown event / garbage / SessionStart create no junk folders (a repo start pins its own)" '[ -z "$(ls "$sandbox/.claude/checkpoints" 2>/dev/null | grep -vxF -- "$slug")" ] && [ -z "$(ls -A "$sandbox/.claude/checkpoints/$slug" 2>/dev/null)" ]'
 
 # --- PreCompact: one hardlinked transcript per session ------------------------
 for i in 1 2; do
@@ -85,7 +87,7 @@ check "SessionStart: only CHECKPOINT.md -> still not silent" 'ctx "$out" | grep 
 # --- cwd fallback -------------------------------------------------------------
 ( cd "$sandbox" && jq -nc '{hook_event_name:"PostCompact",session_id:"s4",compact_summary:"x"}' | HOME="$sandbox" "$SH" "$HOOK" >/dev/null )
 pslug=$(printf '%s' "$(cd "$sandbox" && pwd -P)" | sed 's#[^A-Za-z0-9]#-#g')
-check "missing cwd in payload: falls back to PWD" '[ -f "$sandbox/.claude/checkpoints/$pslug/latest.md" ]'
+check "missing cwd in payload: falls back to PWD (not a repo: its own session folder)" '[ -f "$sandbox/.claude/checkpoints/$pslug--session-s4/latest.md" ]'
 
 # --- repo subfolder keys by repo root -----------------------------------------
 repo="$sandbox/repo"; mkdir -p "$repo/sub/deep"; git -C "$repo" init -q
@@ -146,7 +148,14 @@ uev PreCompact h1 "$ht" | run
 check "umbrella: hidden config folder skipped, repo inside worktree container wins" '[ -f "$sandbox/.claude/checkpoints/$fslug/h1.transcript.jsonl" ]'
 printf '{"type":"user","message":"x"}\n' > "$sandbox/empty.jsonl"
 uev PostCompact u5 "$sandbox/empty.jsonl" | run >/dev/null
-check "umbrella: no project in transcript -> falls back to umbrella folder" '[ -f "$sandbox/.claude/checkpoints/$uslug/latest.md" ]'
+check "umbrella: no project in transcript -> a folder of its own, not the shared one" '[ -f "$sandbox/.claude/checkpoints/$uslug--session-u5/latest.md" ] && [ ! -f "$sandbox/.claude/checkpoints/$uslug/latest.md" ]'
+uev PostCompact u6 "$sandbox/empty.jsonl" | run >/dev/null
+check "umbrella: two sessions in one non-repo folder never share a checkpoint folder" '[ -f "$sandbox/.claude/checkpoints/$uslug--session-u6/latest.md" ] && ! grep -q "session: u6 " "$sandbox/.claude/checkpoints/$uslug--session-u5/latest.md"'
+out=$(uev SessionStart u5 "$sandbox/empty.jsonl" | run)
+check "umbrella: compact SessionStart points at its own folder, not the other session's" 'ctx "$out" | grep -qF -- "$uslug--session-u5/" && ! ctx "$out" | grep -qF -- "--session-u6"'
+out=$(uev SessionStart u7 "$sandbox/empty.jsonl" | jq -c '.source="startup"' | run)
+check "umbrella startup: says each session keeps its own folder, names another's as someone else's" 'ctx "$out" | grep -qF "each session here keeps its own checkpoints" && ctx "$out" | grep -qF -- "--session-u" && ! ctx "$out" | grep -q "projects inside this folder: [^.]*--session-"'
+rm -rf "$sandbox/.claude/checkpoints/$uslug--session-"*
 
 # A session launched in the umbrella that works only in a repo elsewhere (absolute file
 # paths, cd and git -C in shell commands) is filed under that repo, and pinned to it.
@@ -161,7 +170,7 @@ check "outside: work in a repo outside the launch folder is filed under that rep
 check "outside: the session is pinned to it" 'grep -qF -- "$dslug" "$sandbox/.claude/checkpoints/.sessions/o1"'
 jq -nc --arg p "$out_repo/src/a.js" '{type:"assistant",message:{content:[{type:"tool_use",input:{file_path:$p}}]}}' > "$sandbox/passing.jsonl"
 uev PreCompact o2 "$sandbox/passing.jsonl" | run
-check "outside: one file read in passing does not move the session" '[ -f "$sandbox/.claude/checkpoints/$uslug/o2.transcript.jsonl" ] && [ ! -f "$sandbox/.claude/checkpoints/.sessions/o2" ]'
+check "outside: one file read in passing does not move the session (own folder, unpinned)" '[ -f "$sandbox/.claude/checkpoints/$uslug--session-o2/o2.transcript.jsonl" ] && [ ! -f "$sandbox/.claude/checkpoints/.sessions/o2" ]'
 
 # --- one folder per session: a moved working directory keeps the pinned folder ------
 mkdir -p "$umb/delta" "$umb/_wt/feat2"; git -C "$umb/delta" init -q; git -C "$umb/_wt/feat2" init -q
@@ -182,22 +191,33 @@ wt=$(git -C "$umb/_wt/feat2" rev-parse --show-toplevel); wslug=$(printf '%s' "$w
 { for f in _wt/feat2/1 _wt/feat2/2 alpha/1; do jq -nc --arg p "$umb/$f" '{type:"assistant",message:{content:[{type:"tool_use",input:{file_path:$p}}]}}'; done; } > "$sandbox/wt.jsonl"
 uev PreCompact w1 "$sandbox/wt.jsonl" | run
 check "umbrella: a repo inside a plain-named worktree container (_wt) wins" '[ -f "$sandbox/.claude/checkpoints/$wslug/w1.transcript.jsonl" ]'
-# The command's locate line reads the pin through $CLAUDE_CODE_SESSION_ID.
-line=$(grep -o 'p=~/.claude/checkpoints/.sessions/[^`]*echo "\$d";' "$CMDS/checkpoint.md")
-got=$(cd "$umb/delta" && HOME="$sandbox" CLAUDE_CODE_SESSION_ID=w1 bash -c "$line")
-check "/checkpoint's locate line uses the session's pinned folder" '[ "$(basename "$got")" = "$wslug" ]'
-got=$(cd "$umb/delta" && HOME="$sandbox" CLAUDE_CODE_SESSION_ID=fresh9 bash -c "$line")
-check "/checkpoint pins the folder it chose when none was pinned" '[ "$(basename "$got")" = "$dslug2" ] && [ "$(basename "$(cat "$sandbox/.claude/checkpoints/.sessions/fresh9")")" = "$dslug2" ]'
-got=$(cd "$umb/delta" && HOME="$sandbox" CLAUDE_CODE_SESSION_ID= bash -c "$line")
-check "/checkpoint without a session id falls back to the working directory" '[ "$(basename "$got")" = "$dslug2" ]'
-for f in summary brief; do check "/$f reads the pinned folder first" "grep -qF '.sessions/\$CLAUDE_CODE_SESSION_ID' \"$CMDS/$f.md\""; done
+# The commands locate the folder through checkpoint-dir.sh, which reads the pin via
+# $CLAUDE_CODE_SESSION_ID and keys a fresh session like the hook does.
+CD="$REPO/scripts/checkpoint-dir.sh"
+cdir() { (cd "$1" && HOME="$sandbox" CLAUDE_CODE_SESSION_ID="$2" "$SH" "$CD" ${3:+"$3"}); }
+check "checkpoint-dir.sh: executable, bash -n" '[ -x "$CD" ] && bash -n "$CD"'
+check "checkpoint-dir: uses the session's pinned folder" '[ "$(basename "$(cdir "$umb/delta" w1)")" = "$wslug" ]'
+got=$(cdir "$umb/delta" fresh9)
+check "checkpoint-dir: in a repo, picks its root and pins it" '[ "$(basename "$got")" = "$dslug2" ] && [ "$(basename "$(cat "$sandbox/.claude/checkpoints/.sessions/fresh9")")" = "$dslug2" ]'
+check "checkpoint-dir: without a session id, falls back to the working directory" '[ "$(basename "$(cdir "$umb/delta" "")")" = "$dslug2" ]'
+got=$(cdir "$umb" nr12345678xyz)
+check "checkpoint-dir: outside a repo, a folder per session, not pinned" '[ "$(basename "$got")" = "$uslug--session-nr123456" ] && [ -d "$got" ] && [ ! -f "$sandbox/.claude/checkpoints/.sessions/nr12345678xyz" ]'
+check "checkpoint-dir: two sessions in one non-repo folder get different folders" '[ "$(cdir "$umb" other999)" != "$got" ]'
+check "checkpoint-dir: an explicit folder ignores the pin" '[ "$(basename "$(cdir "$umb" w1 "$umb/delta")")" = "$dslug2" ]'
+for f in checkpoint summary brief; do check "/$f locates its folder with checkpoint-dir.sh" "grep -qF 'hooks/harnessoperator/checkpoint-dir.sh' \"$CMDS/$f.md\""; done
+check "/checkpoint carries forward only this session's files" "grep -qF 'Carry forward this session' \"$CMDS/checkpoint.md\" && grep -qF 'copy none of its sections' \"$CMDS/checkpoint.md\""
+check "/summary shows only this session's work" "grep -qF 'Only this session' \"$CMDS/summary.md\" && grep -qF 'show none of its items' \"$CMDS/summary.md\""
+rm -rf "$sandbox/.claude/checkpoints/$uslug--session-"*
 rm -rf "$umb/delta" "$umb/_wt"
 
 # --- compliance check ---------------------------------------------------------
-cwd="/Volumes/Test Dir/compliance"; dir="$sandbox/.claude/checkpoints/$(printf '%s' "$cwd" | sed 's#[^A-Za-z0-9]#-#g')"
+cwd="$sandbox/compliance"; mkdir -p "$cwd"; git -C "$cwd" init -q; dir="$sandbox/.claude/checkpoints/$(git -C "$cwd" rev-parse --show-toplevel | sed 's#[^A-Za-z0-9]#-#g')"
 out=$(post s6 $'## Goal\nx\n## Resume here\n1. y')
 check "summary missing sections: latest.md marked INCOMPLETE, names the ones it could not fill" 'grep -q "^INCOMPLETE — summary is missing: In progress, Not started\. " "$dir/latest.md"'
-check "summary missing State of the world: the hook fills it even with no repo" 'grep -q "^FILLED — the hook added: State of the world " "$dir/latest.md" && grep -q "^- No git repository" "$dir/latest.md"'
+check "summary missing State of the world: the hook fills it from the working repo" 'grep -q "^FILLED — the hook added: State of the world " "$dir/latest.md" && grep -qF "$(cd "$cwd" && pwd -P)\`" "$dir/latest.md"'
+nr="$sandbox/norepo"; mkdir -p "$nr"; nrdir="$sandbox/.claude/checkpoints/$(cd "$nr" && pwd -P | sed 's#[^A-Za-z0-9]#-#g')--session-nr1"
+jq -nc --arg c "$nr" --arg m $'## Goal\nx' '{hook_event_name:"PostCompact",trigger:"auto",session_id:"nr1",cwd:$c,compact_summary:$m}' | run >/dev/null
+check "summary missing State of the world: the hook fills it even with no repo" 'grep -q "^- No git repository" "$nrdir/latest.md"'
 check "summary missing sections: systemMessage warns user" 'jq -e ".systemMessage|test(\"missing\")" <<<"$out" >/dev/null'
 out=$(post s6 $'In progress: None\nNot started: None\nState of the world: clean\nResume here: 1.')
 check "complete summary: no INCOMPLETE, no warning" '! grep -q INCOMPLETE "$dir/latest.md" && [ -z "$out" ]'
@@ -235,11 +255,11 @@ jq -nc --arg c "$cwd" --arg m "$full" '{hook_event_name:"PostCompact",session_id
 check "retention: HO_CHECKPOINT_KEEP overrides the limit" '[ $(find "$dir" -name "20*_*.md" | wc -l) -eq 3 ]'
 
 # --- startup pointer ----------------------------------------------------------
-st() { jq -nc --arg c "$1" '{hook_event_name:"SessionStart",source:"startup",session_id:"new",cwd:$c}' | run; }
+st() { jq -nc --arg c "$1" --arg s "${2:-new}" '{hook_event_name:"SessionStart",source:"startup",session_id:$s,cwd:$c}' | run; }
 out=$(st "$cwd")
 check "startup: points at newest checkpoint with age" 'ctx "$out" | grep -qE "Last work checkpoint .*(CHECKPOINT|latest)\.md \([0-9]+[hd] old\)"'
 check "startup: does not tell model to load it" 'ctx "$out" | grep -q "only if"'
-out=$(st "/Volumes/Test Dir/never-compacted")
+out=$(st "/Volumes/Test Dir/never-compacted" new2)
 check "startup without checkpoint: silent, no folder" '[ -z "$out" ] && [ ! -d "$sandbox/.claude/checkpoints/-Volumes-Test-Dir-never-compacted" ]'
 
 # --- privacy ------------------------------------------------------------------
@@ -494,6 +514,19 @@ check "decision-log: list shows only active entries, superseded left out" 'grep 
 check "decision-log: list counts active and superseded" 'grep -qF "3 active, 1 superseded" <<<"$dlist"'
 check "decision-log: next is numeric, not alphabetic (D10 -> D11)" '[ "$(dl next)" = D11 ]'
 check "decision-log: unknown subcommand -> usage, rc!=0" '! dl bogus >/dev/null 2>&1'
+entry() { printf '## D? — 2026-12-16 — %s\n- **Decided by:** me\n- **Status:** active\n' "$1"; }
+got=$(entry "Added one" | dl add)
+check "decision-log add: numbers the entry D11 and appends it" '[ "${got%% *}" = D11 ] && grep -qF "## D11 — 2026-12-16 — Added one" "$dfile" && [ ! -d "$dfile.lock" ]'
+check "decision-log add: refuses an entry without a D? heading" '! printf "## D12 — x\n" | dl add >/dev/null 2>&1'
+for i in 1 2 3 4 5 6 7 8; do (entry "Racer $i" | dl add >/dev/null) & done; wait
+check "decision-log add: 8 sessions at once get 8 different IDs" '[ "$(grep -cE "^## D[0-9]+ — 2026-12-16 — Racer" "$dfile")" = 8 ] && [ -z "$(grep -oE "^## D[0-9]+" "$dfile" | sort | uniq -d)" ]'
+check "decision-log check: no duplicates -> rc 0" 'dl check >/dev/null'
+printf '\n## D3 — 2026-12-16 — A twin\n- **Status:** active\n' >> "$dfile"
+check "decision-log check: a duplicate ID is named, rc 1" '! dl check >/dev/null && dl check | grep -qF "D3"'
+check "decision-log list: warns about duplicate IDs" 'dl list | grep -qF "WARNING: duplicate IDs D3"'
+out=$(jq -nc --arg c "$dp" '{hook_event_name:"SessionStart",source:"startup",session_id:"dd",cwd:$c}' | run)
+check "SessionStart: flags a duplicate decision ID" 'ctx "$out" | grep -qF "uses an ID twice (D3)"'
+printf '# Decisions — p\nintro\n\n## D1 — 2026-11-01 — Use npm\n- **Why:** x\n- **Status:** superseded by D3 (2026-11-20)\n\n## D2 — 2026-11-02 — Keep zero deps\n- **Status:** active\n\n## D3 — 2026-11-20 — Use bun, not npm\n- **Supersedes:** D1\n- **Status:** active\n\n## D10 — 2026-11-21 — Ten\n- **Status:** Active\n' > "$dfile"
 out=$(jq -nc --arg c "$dp" '{hook_event_name:"SessionStart",source:"startup",session_id:"d1",cwd:$c}' | run)
 check "SessionStart startup: names the active decision count and file" 'ctx "$out" | grep -qF "3 settled decisions for this project: $dfile"'
 dp2="$sandbox/dproj2"; mkdir -p "$dp2"; git -C "$dp2" init -q
@@ -795,11 +828,9 @@ check "/cure fixes only through cure.sh, asks for ask fixes, re-checks" "grep -q
 # --- prompts agree with the hook ----------------------------------------------
 check "/summary has an 'all' overview mode" "grep -q 'argument is exactly \`all\`' \"$CMDS/summary.md\""
 for f in checkpoint summary; do
-  check "/$f uses the hook's slug command" "grep -qF \"sed 's#[^A-Za-z0-9]#-#g'\" \"$CMDS/$f.md\""
-  check "/$f keys by repo root (show-toplevel)" "grep -qF -- '--show-toplevel' \"$CMDS/$f.md\""
   check "/$f finds unpushed branches (--not --remotes)" "grep -qF -- '--not --remotes' \"$CMDS/$f.md\""
 done
-check "/checkpoint writes \$d/CHECKPOINT.md under ~/.claude/checkpoints" "grep -qF '\$d/CHECKPOINT.md' \"$CMDS/checkpoint.md\" && grep -qF 'd=~/.claude/checkpoints/' \"$CMDS/checkpoint.md\""
+check "/checkpoint writes \$d/CHECKPOINT.md with the session id" "grep -qF '\$d/CHECKPOINT.md' \"$CMDS/checkpoint.md\" && grep -qF 'session: <this session' \"$CMDS/checkpoint.md\""
 check "/checkpoint carries forward the previous checkpoint" "grep -qi 'carry forward' \"$CMDS/checkpoint.md\""
 check "/summary reads both CHECKPOINT.md and latest.md" "grep -q 'CHECKPOINT.md' \"$CMDS/summary.md\" && grep -q 'latest.md' \"$CMDS/summary.md\""
 # /try loosens style and scope, never safety: these lines are what keeps it from being a licence.

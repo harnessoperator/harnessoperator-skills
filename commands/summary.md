@@ -17,16 +17,16 @@ Otherwise:
 Steps:
 
 1. **Locate.** From the session's working directory:
-   `p=~/.claude/checkpoints/.sessions/$CLAUDE_CODE_SESSION_ID; d=$(head -1 "$p" 2>/dev/null) || d=~/.claude/checkpoints/$( (git rev-parse --show-toplevel 2>/dev/null || pwd -P) | sed 's#[^A-Za-z0-9]#-#g'); ls -lt "$d"/CHECKPOINT.md "$d"/latest.md 2>/dev/null`
-   **Pinned folder:** if the line read this session's folder from `~/.claude/checkpoints/.sessions/`, use it and skip the umbrella rule: it is where this session's checkpoints live even after the working directory moved.
-   **Umbrella folder:** if nothing is pinned and the working directory is not a git repo, its projects' checkpoints live in folders named `$d-<project>`. If this session worked in one project, use that folder as `$d`. If the user named a project, use its folder. Otherwise list `ls -dt "$d"-*/` and do the `all` overview restricted to those folders, then stop.
+   `d=$(bash ~/.claude/hooks/harnessoperator/checkpoint-dir.sh); ls -lt "$d"/CHECKPOINT.md "$d"/latest.md 2>/dev/null; ls ~/.claude/checkpoints/.sessions/$CLAUDE_CODE_SESSION_ID 2>/dev/null`
+   **Pinned folder:** if the last command printed a pin file, `$d` is this session's folder: use it and skip the umbrella rule, even after the working directory moved.
+   **Umbrella folder:** if nothing is pinned and the working directory is not a git repo, `$d` is this session's own folder, and its projects' checkpoints live in folders named `<folder-slug>-<project>` (`u=~/.claude/checkpoints/$(pwd -P | sed 's#[^A-Za-z0-9]#-#g')`; the `$u--session-*` ones belong to other sessions opened here, not to projects). If this session worked in one project, use that folder as `$d`. If the user named a project, use its folder. If `$d` has a checkpoint, use it. Otherwise list `ls -dt "$u"-*/ | grep -v -- --session-` and do the `all` overview restricted to those folders, then stop.
 
 2. **No checkpoint (neither file exists):** read `~/.claude/commands/checkpoint.md` and follow it exactly, but skip its step 6 (the print). Then go to step 4 using the file it wrote.
 
 3. **A checkpoint exists:** read both files if both exist.
    - Use `CHECKPOINT.md` as the backbone, since it is structured and verified.
    - Take from `latest.md` anything newer.
-   - If `latest.md`'s `session:` line is not this session, treat it as another session's work and say so.
+   - **Only this session's work goes in the summary.** If the `session:` line of `latest.md` or `CHECKPOINT.md` is not this session (`$CLAUDE_CODE_SESSION_ID`), that file is another session's: show none of its items, and name it in one line under Drift (`Other session <id8>: <path>`), unless the user asked to resume that work. A `CHECKPOINT.md` with no `session:` line predates this rule: use it only if its Goal is this session's task.
    - If this conversation already holds the compact summary (it begins "This session is being continued…"), skip reading `latest.md`; it is the same text.
    - Add any work in this conversation that happened after the newest timestamp.
    - If `$d/DECISIONS.md` exists, take its active decisions: `bash ~/.claude/hooks/harnessoperator/decision-log.sh list`.

@@ -135,7 +135,7 @@ own entries, and backs up every file it changes first
 | `scripts/lesson-search.sh` | `~/.claude/hooks/harnessoperator/lesson-search.sh` (run by `/lesson`, not a hook) |
 | `scripts/lesson-mine.sh` | `~/.claude/hooks/harnessoperator/lesson-mine.sh` (run by `/lesson mine`, not a hook) |
 | `scripts/distill-gather.sh`, `scripts/distill-check.sh` | `~/.claude/hooks/harnessoperator/` (run by `/distill`, not hooks) |
-| `scripts/decision-log.sh` | `~/.claude/hooks/harnessoperator/decision-log.sh` (run by `/decision`, `/checkpoint` and `/summary`, not a hook) |
+| `scripts/decision-log.sh`, `scripts/checkpoint-dir.sh` | `~/.claude/hooks/harnessoperator/` (run by `/decision`, `/checkpoint`, `/summary` and `/brief`, not hooks) |
 | `scripts/done-contract.sh` | `~/.claude/hooks/harnessoperator/done-contract.sh` (run by `/define-done`, `/is-done` and `/done`, not a hook) |
 | `scripts/doctor.sh`, `scripts/cure.sh` | `~/.claude/hooks/harnessoperator/` (run by `/doctor` and `/cure`, not hooks), plus a `source` file naming the checkout it was installed from |
 | Hook entries: `PreCompact`, `PostCompact`, `SessionStart` (matcher `compact\|startup`), `Stop` (evidence gate), `PreToolUse` (brief guard, matcher `Edit\|Write\|MultiEdit\|NotebookEdit\|…ctx_patch`) | merged into `~/.claude/settings.json` |
@@ -583,20 +583,28 @@ Turn it off for one session with `HO_EVIDENCE_GATE=off`.
 ```
 
 - **One folder per project.** The slug is the repo root, found with
-  `git rev-parse --show-toplevel`, or the working directory outside a repo, with every
-  non-alphanumeric character replaced by `-`. Sessions started in `repo/` and in
-  `repo/src/` share a folder.
+  `git rev-parse --show-toplevel`, with every non-alphanumeric character replaced by
+  `-`. Sessions started in `repo/` and in `repo/src/` share a folder.
+- **Outside a repo, one folder per session.** A folder that is not a repo says nothing
+  about the task: many sessions get opened in the same unrelated folder, and sharing it
+  mixed their checkpoints and numbered two decisions alike. Unless the transcript shows
+  a project below it (next point), such a session gets `<folder-slug>--session-<id8>`,
+  and a new session there is told the newest one belongs to someone else.
 - **Umbrella folders split by project.** A session started in a non-repo folder that
   holds many projects (`~/code` with `api/`, `web/`, …) is filed under the project it
   touched most, judged from the transcript's file paths and working directories. A new
   session there is pointed at the three newest project checkpoints below it. A
   worktree container under any name (`.wt`, `_wt`, `worktrees`) is looked inside, so
   the repo in it wins over the container.
-- **One folder per session.** The first project folder a session gets is pinned in
+- **Pinned per session.** The first project folder a session gets is pinned in
   `~/.claude/checkpoints/.sessions/<session id>`. Every later compaction, and the
   `/checkpoint`, `/summary` and `/brief` commands (through `$CLAUDE_CODE_SESSION_ID`),
   use it even after the session moves to another worktree or project, so one session's
-  checkpoints never scatter. A pinned folder that was deleted is chosen afresh.
+  checkpoints never scatter. A pinned folder that was deleted is chosen afresh. The
+  commands ask `checkpoint-dir.sh` for the folder, so they always agree with the hook.
+- **Your session's work only.** `/checkpoint` carries forward, and `/summary` shows,
+  only files whose `session:` line is this session; another session's checkpoint in a
+  shared repo folder gets one line naming it.
 - **Project picking at session start.** When the folder holds two or more git repos,
   a new session is told it is a workspace, not a project. Before its first edit or
   command, it settles which project the task is in: from your message if it names one
