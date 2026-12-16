@@ -2,8 +2,13 @@
 
 ## Unreleased
 
+## 0.5.0 — 2026-12-16
+
+**Start from an idea, explore in parallel.** New since 0.4.0: `/idea` takes an idea in your own words to a researched plan and a definition of done you approve before anything is built, and `/adventure` sends a swarm of `/try` agents into different unexplored territories at once. Seventeen commands and three hooks in all, still only bash and jq. 280 tests, run on macOS for this release.
+
 - **`/idea <idea>`: start new work from a sentence.** Researches the idea (code, decision log, primary sources, prior art, each finding sourced and marked checked or inferred), writes a plan and proposes done criteria in `/define-done`'s format, then stops for approval. On approval it writes `BRIEF.md` in `/brief`'s shape (plus Plan and Research sections) and the definition of done through `done-contract.sh save`, so `/is-done`, `/done`, `/checkpoint` and the hooks pick them up unchanged. Seventeen commands.
 - **`/adventure N [what to push]`: a swarm of tries.** The `/swarm` model mix, with every worker running the try section of `/try` in its own territory and worktree, at the highest effort. The session first writes the boring answer and the ten obvious improvements as a forbidden list; Fable reviewers open every result, strike safe ideas and rank the rest by daring × realness. Nothing is merged. Sixteen commands.
+- **Guide: fourteen use cases.** `docs/GUIDE.md` covers `/adventure` in depth and adds the Explore and Keep stages.
 
 ## 0.4.0 — 2026-12-13
 
