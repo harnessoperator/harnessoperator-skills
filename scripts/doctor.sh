@@ -50,7 +50,7 @@ elif ! jq empty "$settings" 2>/dev/null; then
 else ok settings "valid JSON"; fi
 
 # Hook files: present, executable, and the same as the checkout's.
-for h in checkpoint.sh evidence-gate.sh brief-guard.sh context-watch.sh; do
+for h in checkpoint.sh evidence-gate.sh brief-guard.sh context-watch.sh checkpoint-guard.sh; do
   f="$hd/$h"
   if [ ! -f "$f" ]; then fail "hook:$h" "missing: $f" "$fi_cls" "$fi_cmd"
   elif [ ! -x "$f" ]; then fail "hook:$h" "not executable, so Claude Code can't run it: $f" safe "$cure chmod $f"
@@ -63,7 +63,7 @@ done
 # Wiring: each hook once per event, with the matchers install.sh sets. Two entries run the
 # hook twice; none means the feature is off.
 wired() { jq --arg c "$hd/$2" "[.hooks.$1[]? | select(any(.hooks[]?; .command == \$c))] | length" "$settings"; }
-for w in PreCompact:checkpoint.sh PostCompact:checkpoint.sh SessionStart:checkpoint.sh Stop:evidence-gate.sh Stop:context-watch.sh PreToolUse:brief-guard.sh; do
+for w in PreCompact:checkpoint.sh PostCompact:checkpoint.sh SessionStart:checkpoint.sh Stop:evidence-gate.sh Stop:context-watch.sh PreToolUse:brief-guard.sh PreToolUse:checkpoint-guard.sh; do
   e=${w%%:*}; h=${w#*:}; n=$(wired "$e" "$h")
   if [ "$n" = 0 ]; then fail "wiring:$e" "$h is not wired to $e" "$fi_cls" "$fi_cmd"
   elif [ "$n" != 1 ]; then warn "wiring:$e" "$h is wired to $e $n times, so it runs $n times" "$fi_cls" "$fi_cmd"
@@ -75,7 +75,7 @@ case "$m" in (*compact*startup*|*startup*compact*) ;; (*) [ -n "$m" ] &&
 
 # Smoke test: each hook must exit 0 and stay silent on an event it ignores. A crash here
 # means it crashes on every real event too.
-for h in checkpoint.sh evidence-gate.sh brief-guard.sh context-watch.sh; do
+for h in checkpoint.sh evidence-gate.sh brief-guard.sh context-watch.sh checkpoint-guard.sh; do
   [ -x "$hd/$h" ] || continue
   out=$(printf '{"hook_event_name":"DoctorProbe"}' | "$hd/$h" 2>&1); rc=$?
   if [ $rc -ne 0 ] || [ -n "$out" ]; then fail "smoke:$h" "exits $rc on a harmless probe: ${out:0:120}" "$fi_cls" "$fi_cmd"

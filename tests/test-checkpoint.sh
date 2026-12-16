@@ -205,8 +205,8 @@ check "checkpoint-dir: outside a repo, a folder per session, not pinned" '[ "$(b
 check "checkpoint-dir: two sessions in one non-repo folder get different folders" '[ "$(cdir "$umb" other999)" != "$got" ]'
 check "checkpoint-dir: an explicit folder ignores the pin" '[ "$(basename "$(cdir "$umb" w1 "$umb/delta")")" = "$dslug2" ]'
 for f in checkpoint summary brief; do check "/$f locates its folder with checkpoint-dir.sh" "grep -qF 'hooks/harnessoperator/checkpoint-dir.sh' \"$CMDS/$f.md\""; done
-check "/checkpoint carries forward only this session's files" "grep -qF 'Carry forward this session' \"$CMDS/checkpoint.md\" && grep -qF 'copy none of its sections' \"$CMDS/checkpoint.md\""
-check "/summary shows only this session's work" "grep -qF 'Only this session' \"$CMDS/summary.md\" && grep -qF 'show none of its items' \"$CMDS/summary.md\""
+check "/checkpoint carries forward only this session's files" "grep -qF 'Carry forward this session' \"$CMDS/checkpoint.md\" && grep -qF 'other:' \"$CMDS/checkpoint.md\""
+check "/summary shows only this session's work" "grep -qF 'Only this session' \"$CMDS/summary.md\" && grep -qF 'never items' \"$CMDS/summary.md\""
 rm -rf "$sandbox/.claude/checkpoints/$uslug--session-"*
 rm -rf "$umb/delta" "$umb/_wt"
 
@@ -287,6 +287,9 @@ check "install x3: evidence gate executable, exactly one Stop entry" '[ -x "$IG"
 IBG="$(dirname "$IH")/brief-guard.sh"
 check "install x3: brief guard executable, one PreToolUse entry matching Edit and Write" \
   '[ -x "$IBG" ] && [ "$(jq --arg c "$IBG" "[.hooks.PreToolUse[]?.hooks[] | select(.command==\$c)] | length" "$S")" = 1 ] && jq -r --arg c "$IBG" ".hooks.PreToolUse[] | select(any(.hooks[]; .command==\$c)) | .matcher" "$S" | grep -q "^Edit|Write|"'
+ICG="$(dirname "$IH")/checkpoint-guard.sh"
+check "install x3: checkpoint guard executable, one PreToolUse entry covering Edit, Write and Bash" \
+  '[ -x "$ICG" ] && [ "$(jq --arg c "$ICG" "[.hooks.PreToolUse[]?.hooks[] | select(.command==\$c)] | length" "$S")" = 1 ] && jq -r --arg c "$ICG" ".hooks.PreToolUse[] | select(any(.hooks[]; .command==\$c)) | .matcher" "$S" | grep -q "^Edit|Write|MultiEdit|Bash|"'
 for src in compact startup; do
   check "install: SessionStart matcher covers $src" \
     "jq -e --arg c \"\$IH\" '.hooks.SessionStart[] | select(.matcher as \$m | \"$src\"|test(\"^(\"+\$m+\")\$\")) | .hooks[] | select(.command==\$c)' \"\$S\" >/dev/null"
@@ -862,6 +865,67 @@ check "/adventure writes a forbidden list and never merges, deploys, publishes o
 for s in "In progress" "Not started" "State of the world" "Resume here"; do
   check "hook's required section '$s' is named in compact instructions" "grep -qF '$s' \"$REPO/compact/compact-instructions.md\" && grep -qF '\"$s\"' \"$HOOK\""
 done
+
+# --- checkpoint-guard.sh: decision IDs and CHECKPOINT.md ownership in code ---------
+CG="$REPO/hooks/checkpoint-guard.sh"
+check "checkpoint-guard.sh: executable, bash -n" '[ -x "$CG" ] && bash -n "$CG"'
+gd="$sandbox/.claude/checkpoints/-guard-proj"; mkdir -p "$gd"
+printf '# Decisions — p\n\n## D1 — 2026-12-01 — One\n- **Status:** active\n' > "$gd/DECISIONS.md"
+gr() { HOME="$sandbox" "$SH" "$CG"; }
+denied() { jq -e '.hookSpecificOutput.permissionDecision=="deny"' <<<"$1" >/dev/null 2>&1; }
+gin() { jq -nc --arg t "$1" --argjson i "$2" '{hook_event_name:"PreToolUse",session_id:"gsess1",tool_name:$t,tool_input:$i}'; }
+out=$(gin Edit "$(jq -nc --arg f "$gd/DECISIONS.md" '{file_path:$f,old_string:"- **Status:** active",new_string:"- **Status:** active\n\n## D2 — 2026-12-16 — Two\n- **Status:** active"}')" | gr)
+check "guard: an Edit adding a numbered decision by hand is denied, names decision-log.sh add" 'denied "$out" && grep -qF "decision-log.sh add" <<<"$out" && grep -qF "D2" <<<"$out"'
+out=$(gin Edit "$(jq -nc --arg f "$gd/DECISIONS.md" '{file_path:$f,old_string:"## D1 — 2026-12-01 — One\n- **Status:** active",new_string:"## D1 — 2026-12-01 — One\n- **Status:** superseded by D2 (2026-12-16)"}')" | gr)
+check "guard: superseding (heading kept, Status changed) is allowed" '[ -z "$out" ]'
+out=$(gin MultiEdit "$(jq -nc --arg f "$gd/DECISIONS.md" '{file_path:$f,edits:[{old_string:"x",new_string:"## D9 — d — t"}]}')" | gr)
+check "guard: MultiEdit adding a heading is denied" 'denied "$out"'
+out=$(gin Write "$(jq -nc --arg f "$gd/DECISIONS.md" '{file_path:$f,content:"# Decisions\n\n## D1 — 2026-12-01 — One\n- **Status:** active\n\n## D1 — 2026-12-16 — Twin\n"}')" | gr)
+check "guard: a Write that duplicates an ID is denied" 'denied "$out" && grep -qF "D1" <<<"$out"'
+out=$(gin Write "$(jq -nc --arg f "$gd/DECISIONS.md" '{file_path:$f,content:"# Decisions — p\n\n## D1 — 2026-12-01 — One\n- **Status:** superseded\n"}')" | gr)
+check "guard: a Write keeping the same headings is allowed" '[ -z "$out" ]'
+out=$(gin Bash "$(jq -nc --arg c "printf '\''## D7 — x\n'\'' >> $gd/DECISIONS.md" '{command:$c}')" | gr)
+check "guard: a shell append of a numbered heading is denied" 'denied "$out"'
+out=$(gin Bash "$(jq -nc --arg c "bash ~/.claude/hooks/harnessoperator/decision-log.sh add <<'\''E'\''
+## D? — x
+E" '{command:$c}')" | gr)
+check "guard: decision-log.sh add itself is allowed" '[ -z "$out" ]'
+out=$(gin Bash "$(jq -nc --arg c "grep -oE '\''^## D[0-9]+'\'' $gd/DECISIONS.md" '{command:$c}')" | gr)
+check "guard: reading DECISIONS.md in the shell is allowed" '[ -z "$out" ]'
+out=$(gin Edit "$(jq -nc '{file_path:"/repo/docs/DECISIONS.md",old_string:"a",new_string:"## D3 — x"}')" | gr)
+check "guard: a DECISIONS.md outside ~/.claude/checkpoints is not its business" '[ -z "$out" ]'
+out=$(gin Write "$(jq -nc --arg f "$gd/CHECKPOINT.md" '{file_path:$f,content:"# Checkpoint — p — d\n\n## Goal\nx"}')" | gr)
+check "guard: a CHECKPOINT.md written without this session's id is denied" 'denied "$out" && grep -qF "session: gsess1" <<<"$out"'
+out=$(gin Write "$(jq -nc --arg f "$gd/CHECKPOINT.md" '{file_path:$f,content:"# Checkpoint — p — d\nsession: gsess1\n\n## Goal\nx"}')" | gr)
+check "guard: a CHECKPOINT.md with this session's id is allowed" '[ -z "$out" ]'
+out=$(gin Write "$(jq -nc --arg f "$gd/CHECKPOINT.md" '{file_path:$f,content:"# C\nsession: gsess12\n"}')" | gr)
+check "guard: another id that only starts like this one is denied" 'denied "$out"'
+out=$(printf 'not json' | gr; echo "rc=$?")
+check "guard: garbage stdin -> rc=0, no output" '[ "$out" = "rc=0" ]'
+out=$(gin Edit "$(jq -nc --arg f "$gd/DECISIONS.md" '{file_path:$f,old_string:"a",new_string:"## D5 — x"}')" | HO_CHECKPOINT_GUARD=off HOME="$sandbox" "$SH" "$CG")
+check "guard: HO_CHECKPOINT_GUARD=off disables it" '[ -z "$out" ]'
+
+# --- checkpoint-own.sh: only this session's files reach /summary and /checkpoint ------
+CO="$REPO/scripts/checkpoint-own.sh"
+check "checkpoint-own.sh: executable, bash -n" '[ -x "$CO" ] && bash -n "$CO"'
+od="$sandbox/ownrepo"; mkdir -p "$od"; git -C "$od" init -q
+oslug=$(git -C "$od" rev-parse --show-toplevel | sed 's#[^A-Za-z0-9]#-#g'); of="$sandbox/.claude/checkpoints/$oslug"; mkdir -p "$of"
+printf '# Checkpoint — x\nsession: theirs99\n\n## Goal\nTHEIR WORK\n' > "$of/CHECKPOINT.md"
+printf '# Checkpoint — x\nsession: mine1234 · trigger: auto\n\nMY SUMMARY\n' > "$of/2026-12-16_100000_mine1234.md"
+printf '# Checkpoint — x\nsession: theirs99 · trigger: auto\n\nTHEIR SUMMARY\n' > "$of/latest.md"
+co() { (cd "$od" && HOME="$sandbox" CLAUDE_CODE_SESSION_ID="$1" "$SH" "$CO" ${2:+"$2"}); }
+out=$(co mine1234 --print)
+check "own: another session's CHECKPOINT.md and latest.md are listed as other, never printed" 'grep -qF "other: theirs99 $of/CHECKPOINT.md" <<<"$out" && grep -qF "other: theirs99 $of/latest.md" <<<"$out" && ! grep -q "THEIR" <<<"$out"'
+check "own: this session's newest dated summary is printed when latest.md is someone else's" 'grep -qF "own: $of/2026-12-16_100000_mine1234.md" <<<"$out" && grep -q "MY SUMMARY" <<<"$out"'
+printf '# Checkpoint — x\nsession: mine1234\n\n## Goal\nMY CHECKPOINT\n' > "$of/CHECKPOINT.md"
+out=$(co mine1234 --print)
+check "own: this session's CHECKPOINT.md is printed" 'grep -qF "own: $of/CHECKPOINT.md" <<<"$out" && grep -q "MY CHECKPOINT" <<<"$out"'
+printf '# Checkpoint — x\n\n## Goal\nOLD\n' > "$of/CHECKPOINT.md"
+out=$(co mine1234 --print)
+check "own: a CHECKPOINT.md with no session line is unattributed, not printed" 'grep -qF "unattributed: $of/CHECKPOINT.md" <<<"$out" && ! grep -q "OLD" <<<"$out"'
+rm -f "$of"/*.md; out=$(co mine1234)
+check "own: nothing of this session -> says so" 'grep -qx "own: none" <<<"$out"'
+check "/checkpoint and /summary read their sources through checkpoint-own.sh" "grep -qF 'checkpoint-own.sh --print' \"$CMDS/checkpoint.md\" && grep -qF 'checkpoint-own.sh --print' \"$CMDS/summary.md\""
 
 # --- context-watch.sh: asks once per crossing, re-arms after a compaction ------
 CW="$REPO/hooks/context-watch.sh"
