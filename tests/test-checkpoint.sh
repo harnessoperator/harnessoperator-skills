@@ -170,7 +170,7 @@ check "outside: work in a repo outside the launch folder is filed under that rep
 check "outside: the session is pinned to it" 'grep -qF -- "$dslug" "$sandbox/.claude/checkpoints/.sessions/o1"'
 jq -nc --arg p "$out_repo/src/a.js" '{type:"assistant",message:{content:[{type:"tool_use",input:{file_path:$p}}]}}' > "$sandbox/passing.jsonl"
 uev PreCompact o2 "$sandbox/passing.jsonl" | run
-check "outside: one file read in passing does not move the session" '[ -f "$sandbox/.claude/checkpoints/$uslug/o2.transcript.jsonl" ] && [ ! -f "$sandbox/.claude/checkpoints/.sessions/o2" ]'
+check "outside: one file read in passing does not move the session (own folder, unpinned)" '[ -f "$sandbox/.claude/checkpoints/$uslug--session-o2/o2.transcript.jsonl" ] && [ ! -f "$sandbox/.claude/checkpoints/.sessions/o2" ]'
 
 # --- one folder per session: a moved working directory keeps the pinned folder ------
 mkdir -p "$umb/delta" "$umb/_wt/feat2"; git -C "$umb/delta" init -q; git -C "$umb/_wt/feat2" init -q
