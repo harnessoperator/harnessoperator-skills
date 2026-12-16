@@ -4,7 +4,7 @@
 These skills make it remember, agree and prove.</strong></p>
 
 **What this is:** add-ons for [Claude Code](https://docs.claude.com/en/docs/claude-code)
-that fix the ways long agent sessions go wrong. They include 17 slash commands and 3 hooks
+that fix the ways long agent sessions go wrong. They include 17 slash commands and 5 hooks
 that run on their own. You install them with one script. They need only `bash` and `jq`,
 and nothing leaves your machine.
 
@@ -139,7 +139,7 @@ own entries, and backs up every file it changes first
 | `scripts/decision-log.sh`, `scripts/checkpoint-dir.sh` | `~/.claude/hooks/harnessoperator/` (run by `/decision`, `/checkpoint`, `/summary` and `/brief`, not hooks) |
 | `scripts/done-contract.sh` | `~/.claude/hooks/harnessoperator/done-contract.sh` (run by `/define-done`, `/is-done` and `/done`, not a hook) |
 | `scripts/doctor.sh`, `scripts/cure.sh` | `~/.claude/hooks/harnessoperator/` (run by `/doctor` and `/cure`, not hooks), plus a `source` file naming the checkout it was installed from |
-| Hook entries: `PreCompact`, `PostCompact`, `SessionStart` (matcher `compact\|startup`), `Stop` (evidence gate), `PreToolUse` (brief guard, matcher `Edit\|Write\|MultiEdit\|NotebookEdit\|…ctx_patch`) | merged into `~/.claude/settings.json` |
+| Hook entries: `PreCompact`, `PostCompact`, `SessionStart` (matcher `compact\|startup`), `Stop` (evidence gate, context watch), `PreToolUse` (brief guard, matcher `Edit\|Write\|MultiEdit\|NotebookEdit\|…ctx_patch`; checkpoint guard, matcher `Edit\|Write\|MultiEdit\|Bash\|…ctx_patch\|…ctx_shell\|…__shell`) | merged into `~/.claude/settings.json` |
 | `compact/compact-instructions.md` | appended to `~/.claude/CLAUDE.md` between `harnessoperator` marker comments |
 
 If your `CLAUDE.md` already has a `## Compact instructions` section that you wrote

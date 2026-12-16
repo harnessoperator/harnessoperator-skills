@@ -7,7 +7,7 @@ This is the long-form companion to the [README](../README.md): what every skill 
 fourteen situations where they change the outcome, and why they are worth running if you
 operate AI coding agents all day. Install and configuration details stay in the README.
 
-17 commands · 3 hooks · 280 black-box tests · CI on Ubuntu and macOS · needs only bash and jq
+17 commands · 5 hooks · 280 black-box tests · CI on Ubuntu and macOS · needs only bash and jq
 
 ---
 
