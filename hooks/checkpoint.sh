@@ -50,14 +50,37 @@ pick_project() {
       case "$name" in (.*) ;; (*) (cd "$d" && pwd -P); break ;; esac
     done
 }
-# Judged from the last 20 MB of the transcript: entry cwds + file paths of tool calls.
+# outside_repo <paths>: the git repo (or worktree) touched most among paths outside the
+# launch folder. A session is often started in one folder and then works entirely in a
+# repo somewhere else (cd, git -C, absolute file paths); without this its checkpoints
+# landed in the launch folder's slot, mixed with unrelated sessions started there.
+# ~/.claude is config and memory, never the project. Fewer than three touches is a file
+# read in passing, not the session's project, and the pick is pinned for the session.
+# shortcut: only the 200 most-touched paths are resolved, to bound the git calls.
+outside_repo() {
+  local n p r
+  printf '%s\n' "$1" | while IFS= read -r p; do
+      case "$p" in (/*) ;; (*) continue ;; esac
+      case "$p/" in ("$cwd"/*|"$HOME/.claude"/*) continue ;; esac
+      echo "$p"
+    done | sort | uniq -c | sort -rn | head -200 | while read -r n p; do
+      while [ -n "$p" ] && [ "$p" != / ] && [ ! -d "$p" ]; do p=$(dirname "$p"); done
+      r=$(git -C "$p" rev-parse --show-toplevel 2>/dev/null) && printf '%s\t%s\n' "$n" "$r"
+    done | awk -F'\t' '{ c[$2] += $1 } END { for (r in c) if (c[r] >= 3) print c[r] "\t" r }' \
+      | sort -rn | head -1 | cut -f2
+}
+# Judged from the last 20 MB of the transcript: entry cwds, file paths of tool calls and
+# absolute paths in shell commands (a session that works through cd and git -C names its
+# repo nowhere else).
 busiest_project() {
   [ -f "$1" ] || return 1
   local paths r
   paths=$(tail -c 20000000 "$1" | jq -Rr 'fromjson? | (.cwd // empty),
       (.message.content[]? | select(.type? == "tool_use") | .input
-       | (.file_path // .path // .notebook_path // empty) | strings)' 2>/dev/null)
+       | ((.file_path // .path // .notebook_path // empty) | strings),
+         ((.command // empty) | strings | scan("(?:^|[\\s=\"])(/[A-Za-z0-9._@+/-]+)") | .[]))' 2>/dev/null)
   r=$(pick_project "$paths" "$cwd" "")
+  [ -n "$r" ] || r=$(outside_repo "$paths")
   [ -n "$r" ] && echo "$r"
 }
 
