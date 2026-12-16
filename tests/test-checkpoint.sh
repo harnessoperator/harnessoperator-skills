@@ -148,6 +148,21 @@ printf '{"type":"user","message":"x"}\n' > "$sandbox/empty.jsonl"
 uev PostCompact u5 "$sandbox/empty.jsonl" | run >/dev/null
 check "umbrella: no project in transcript -> falls back to umbrella folder" '[ -f "$sandbox/.claude/checkpoints/$uslug/latest.md" ]'
 
+# A session launched in the umbrella that works only in a repo elsewhere (absolute file
+# paths, cd and git -C in shell commands) is filed under that repo, and pinned to it.
+out_repo=$(cd "$sandbox" && pwd)/elsewhere/delta; mkdir -p "$out_repo/src"; git -C "$out_repo" init -q
+droot=$(git -C "$out_repo" rev-parse --show-toplevel); dslug=$(printf '%s' "$droot" | sed 's#[^A-Za-z0-9]#-#g')
+ot="$sandbox/outside.jsonl"
+{ jq -nc --arg p "$out_repo/src/a.js" '{type:"assistant",message:{content:[{type:"tool_use",input:{file_path:$p}}]}}'
+  jq -nc --arg c "cd $out_repo && git status" '{type:"assistant",message:{content:[{type:"tool_use",input:{command:$c}}]}}'
+  jq -nc --arg c "git -C $out_repo/src log" '{type:"assistant",message:{content:[{type:"tool_use",input:{command:$c}}]}}'; } > "$ot"
+uev PreCompact o1 "$ot" | run
+check "outside: work in a repo outside the launch folder is filed under that repo" '[ -f "$sandbox/.claude/checkpoints/$dslug/o1.transcript.jsonl" ]'
+check "outside: the session is pinned to it" 'grep -qF -- "$dslug" "$sandbox/.claude/checkpoints/.sessions/o1"'
+jq -nc --arg p "$out_repo/src/a.js" '{type:"assistant",message:{content:[{type:"tool_use",input:{file_path:$p}}]}}' > "$sandbox/passing.jsonl"
+uev PreCompact o2 "$sandbox/passing.jsonl" | run
+check "outside: one file read in passing does not move the session" '[ -f "$sandbox/.claude/checkpoints/$uslug/o2.transcript.jsonl" ] && [ ! -f "$sandbox/.claude/checkpoints/.sessions/o2" ]'
+
 # --- one folder per session: a moved working directory keeps the pinned folder ------
 mkdir -p "$umb/delta" "$umb/_wt/feat2"; git -C "$umb/delta" init -q; git -C "$umb/_wt/feat2" init -q
 droot=$(git -C "$umb/delta" rev-parse --show-toplevel); dslug2=$(printf '%s' "$droot" | sed 's#[^A-Za-z0-9]#-#g')
