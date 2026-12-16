@@ -7,7 +7,7 @@ This is the long-form companion to the [README](../README.md): what every skill 
 fourteen situations where they change the outcome, and why they are worth running if you
 operate AI coding agents all day. Install and configuration details stay in the README.
 
-16 commands · 3 hooks · 278 black-box tests · CI on Ubuntu and macOS · needs only bash and jq
+17 commands · 3 hooks · 280 black-box tests · CI on Ubuntu and macOS · needs only bash and jq
 
 ---
 
@@ -38,7 +38,7 @@ by hand, and the skill that takes each one over.
 | Stage | Skills | What happens |
 |---|---|---|
 | **Open** | startup pointer · project picking · decision count | The session is told where the last checkpoint is and how many decisions are in force. In a workspace folder, it settles the project first. |
-| **Agree** | `/brief` · `/define-done` | Task, focus and checkable "done means", confirmed before any code, or defined mid-session in one sentence. |
+| **Agree** | `/idea` · `/brief` · `/define-done` | Task, focus and checkable "done means", confirmed before any code, or defined mid-session in one sentence. |
 | **Build** | `/swarm` · `/lesson` · `/decision` | Fan out across agents. Corrections become rules. Choices are logged. |
 | **Explore** | `/try` · `/adventure` | Step off the safe path: one bold build, or many at once, each in its own worktree and never merged. |
 | **Freeze** | `/checkpoint` · `/compact-check` | A verified record, then a three-line answer: compact now, and is it safe? |
@@ -111,6 +111,26 @@ instead of guessing. It also lists the uncommitted and unpushed work in every re
 session touched. It changes nothing.
 
 ### Agree: settle what the work is before it starts
+
+#### `/idea <idea>`
+
+The starting point for new work. You describe the idea in your own words; the agent
+researches it (the code, the decision log, official docs and other primary sources, prior
+art), writes a plan and proposes what done means, then stops.
+
+```
+/idea let customers pay in instalments
+```
+
+- Asks only what changes where the research goes: at most three questions, each with a
+  default. Everything else is an assumption you can veto.
+- Every finding names its source and says whether it was checked or inferred.
+- Nothing is written or built until you approve. On approval it saves the brief (with the
+  plan) and the definition of done in exactly the shapes `/brief` and `/define-done` use,
+  so `/is-done`, `/done`, `/checkpoint` and the hooks work on them unchanged.
+
+**What's different:** an idea becomes a researched plan and a checkable finish line in one
+round trip, and you agree both before any code is written.
 
 #### `/define-done [goal]`, `/is-done`, `/done`
 
@@ -572,7 +592,7 @@ over, with files, hooks and checks instead of reminders.
 - **Tuned on real sessions.** The evidence gate was replayed over 408 real turns before it
   shipped. Each false alarm it raised in live use became a regression test.
 - **No dependencies.** bash, jq and git. It runs on macOS's stock bash 3.2 and on Linux,
-  with 278 black-box tests on both in CI. Installing twice changes nothing, and uninstall
+  with 280 black-box tests on both in CI. Installing twice changes nothing, and uninstall
   removes it all.
 
 ## Install
