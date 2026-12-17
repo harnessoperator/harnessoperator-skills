@@ -843,6 +843,8 @@ check "/try refuses the boring answer and reports what is real and what is not" 
 # /idea reuses /brief and /define-done instead of copying them, and must stop before it saves or builds.
 check "/idea passes \$ARGUMENTS and reads brief.md and define-done.md fresh" "grep -qF '\$ARGUMENTS' \"$CMDS/idea.md\" && grep -qF 'commands/brief.md' \"$CMDS/idea.md\" && grep -qF 'commands/define-done.md' \"$CMDS/idea.md\" && [ -f \"$CMDS/brief.md\" ] && [ -f \"$CMDS/define-done.md\" ]"
 check "/idea stops for approval and saves the definition only through done-contract.sh" "grep -qF 'Stop here and wait for the answer' \"$CMDS/idea.md\" && grep -qF 'is not approval' \"$CMDS/idea.md\" && grep -qF 'done-contract.sh save' \"$CMDS/idea.md\" && grep -qF 'Never merge, deploy, publish or send' \"$CMDS/idea.md\""
+# Your words -> the terms: /brief defines the section and its limits; /idea maps with that rule and shows the section.
+check "/brief and /idea map the user's words to the craft's terms without adding requirements" "grep -qF '## Your words → the terms' \"$CMDS/brief.md\" && grep -qF 'never adds a requirement' \"$CMDS/brief.md\" && grep -qF 'zero to six' \"$CMDS/brief.md\" && grep -qF 'two readings' \"$CMDS/brief.md\" && grep -qF 'None: the request already names' \"$CMDS/brief.md\" && grep -qF '### Your words → the terms' \"$CMDS/idea.md\" && grep -qF 'the terms\" rule in' \"$CMDS/idea.md\" && grep -qF 'None: the idea already names' \"$CMDS/idea.md\" && grep -qF 'holds the mapping as approved' \"$CMDS/idea.md\""
 # /swarm and /adventure: every row of each mix table must match the swarm formula.
 for mc in swarm adventure; do
   swarm_ok=1; swarm_rows=0

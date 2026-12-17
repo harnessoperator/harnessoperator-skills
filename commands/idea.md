@@ -15,6 +15,8 @@ Run every command from the session's working directory. In an umbrella folder (n
 
 Quote it word for word. Never strengthen it, and never turn your own preference into the user's requirement. Note what the idea leaves open.
 
+Then map the user's loose phrases to the terms a professional in that craft would use, following the "Your words → the terms" rule in `/brief`, or "None" when the idea already names things precisely. The research in step 3 searches with the terms, which finds better sources than the user's phrasing would. A phrase with two readings is a question for step 2 only if the readings lead to different research; otherwise it waits in Open questions. Revise the mapping after step 2's answer.
+
 ## 2. Ask only what blocks the research
 
 Ask now only when the answer changes where the research goes: two readings of the idea lead to different subjects, or only the user knows a fact the whole plan rests on (which product, which users, a budget or a deadline nobody stated). At most three questions, in one message, each with the default you would pick. Wait for the answer.
@@ -53,6 +55,10 @@ Show, in this order:
 ## Idea — <project> — <the idea, short>
 "<the user's words>"
 
+### Your words → the terms
+- "<loose phrase>" → **<term>**: <one line on what it means here>
+Or "None: the idea already names things precisely."
+
 ### What the research found
 - <finding> — <source> (checked | inferred)
 
@@ -84,7 +90,7 @@ Every open question must be answered first, or turned into an Assumption with th
    - `## Plan`: the approved steps, numbered.
    - `## Research`: the findings the plan rests on, with their sources, ten lines at most.
 
-   Its "Done means" lists the same checks as the definition below, one line each, with each command in backticks, so the evidence gate holds "done" to them. The task line is the idea, quoted. Focus is the user's focus if they gave one, otherwise "None given". The brief may run past `/brief`'s 40 lines by the plan's length; the other sections stay short.
+   Its "Done means" lists the same checks as the definition below, one line each, with each command in backticks, so the evidence gate holds "done" to them. The task line is the idea, quoted. Focus is the user's focus if they gave one, otherwise "None given". `## Your words → the terms` sits where `/brief`'s shape puts it (after Focus) and holds the mapping as approved, or `/brief`'s "None: …" line. The brief may run past `/brief`'s 45 lines by the plan's length; the other sections stay short.
 2. **The definition of done.** Follow `/define-done`'s steps 1 and 5: its rule for a contract that is already open (ask: replace it, or add to it?), its exact file shape, and `bash ~/.claude/hooks/harnessoperator/done-contract.sh save` with the whole file on stdin. Never the Write or Edit tool for it: Claude Code refuses files under `~/.claude` in some modes. Take `session:` from the file name `… path` prints and a new `id` from the `od` line in its shape. Set `agreed: confirmed` and `status: open` (or `draft`, as above). `/define-done`'s `create_task` rule applies here too. Its Goal is the idea, quoted. Add a History line: `- <YYYY-MM-DD HH:MM> — defined by /idea; approved: "<the user's words>"`.
 3. **Confirm.** Print both paths and the criteria count in two lines.
 

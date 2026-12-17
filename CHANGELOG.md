@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Your words → the terms, in `/brief` and `/idea`.** Each brief now maps the loose phrases in the request to the terms a professional in that craft would use, with one line on what each means in this project ("keep my notes after I close the app" → **persistence**). Zero to six; a term never adds a requirement, and a phrase with two readings becomes an open question. `/idea` researches with the terms and saves the approved mapping in the brief.
 - **New hook `checkpoint-guard.sh` (PreToolUse) enforces two checkpoint rules in code.** An edit, write or shell command that adds a numbered `## D<n>` heading to a `DECISIONS.md` by hand is refused with the `decision-log.sh add` command to use; superseding an entry still works. A `CHECKPOINT.md` written without `session: <this session>` is refused. `HO_CHECKPOINT_GUARD=off` disables it; `/doctor` checks it.
 - **New `scripts/checkpoint-own.sh`:** sorts a checkpoint folder's files by their `session:` line and prints only this session's. `/checkpoint` and `/summary` take their sources from it, so another session's work is named, never merged in.
 
