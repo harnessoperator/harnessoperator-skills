@@ -125,6 +125,8 @@ art), writes a plan and proposes what done means, then stops.
 
 - Asks only what changes where the research goes: at most three questions, each with a
   default. Everything else is an assumption you can veto.
+- Maps your loose words to the craft's terms first, researches with the terms, and shows the
+  mapping in the proposal for you to correct.
 - Every finding names its source and says whether it was checked or inferred.
 - Nothing is written or built until you approve. On approval it saves the brief (with the
   plan) and the definition of done in exactly the shapes `/brief` and `/define-done` use,
@@ -159,8 +161,9 @@ deploy, check it live, tidy up) stop getting lost.
 #### `/brief [task and/or focus]`
 
 Reads just enough of the code to name real files and checks, then writes the task back as
-a brief: task and focus quoted, goal, checkable **done means**, in and out of scope, don't
-touch, assumptions, and only the questions that block.
+a brief: task and focus quoted, your loose words mapped to the terms a professional would
+use, goal, checkable **done means**, in and out of scope, don't touch, assumptions, and only
+the questions that block.
 
 ```
 /brief UI is the most important part

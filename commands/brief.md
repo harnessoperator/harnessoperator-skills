@@ -33,6 +33,10 @@ Locate the folder the same way `/checkpoint` does, including its umbrella rule, 
 "<the user's focus, quoted>", or "None given".
 What it changes: where the effort goes first, what gets checked hardest, and what may stay plain.
 
+## Your words → the terms
+- "<a loose phrase the user used, quoted>" → **<the term a professional would use>**: <one line on what it means in this project>
+Or "None: the request already names things precisely."
+
 ## Goal
 One sentence: the outcome, as the user would see it.
 
@@ -56,9 +60,10 @@ Only questions whose answer changes the work. Otherwise "None".
 
 Rules:
 - Use the user's words. Never strengthen them, and never turn your own preference into their requirement.
+- **Your words → the terms** teaches the craft's vocabulary, so the user can name things exactly next time and the agent stops guessing. Map only phrases that are loose ("keep my notes after I close the app" → **persistence**: notes are still there after a restart), zero to six; "None" is a normal result, never pad the list. A term must mean what the user said and no more: it never adds a requirement. A phrase with two readings gets both terms and a line under Open questions. Write the rest of the brief with the terms; the user's own words stay quoted in Task and Focus. Never swap a term in where it would change what a "Done means" check checks: there, keep the user's words beside the term.
 - A focus changes priority, not scope. Work outside the focus is still done to the normal standard unless the user says otherwise.
 - Every "Done means" item must be checkable. "Works well" isn't a check; "`npm test` passes, and the form shows an error on an empty email" is. Put each command in backticks: when a turn that changed code calls the task done, the evidence gate checks that each one ran after the last edit.
-- Exact paths, commands and URLs. Keep the whole brief under about 40 lines.
+- Exact paths, commands and URLs. Keep the whole brief under about 45 lines.
 - Never put secret values in it. The folder is outside the repo, so the brief is never committed.
 
 ## 4. Confirm

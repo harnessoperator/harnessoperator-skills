@@ -40,7 +40,7 @@ keep the state on disk instead.
 | Skill | What it does | How it runs |
 |---|---|---|
 | **`/idea <idea>`** | Starts new work from an idea in your own words: researches it deeply (code, docs, primary sources), writes a plan and proposes what done means, then stops for you to approve or change both. On approval it saves them as the brief and the definition of done. | You type it |
-| **`/brief`** | Before any code, writes the task back as a short brief you confirm: your words, your focus, checkable "done means", scope, what not to touch. | You type it |
+| **`/brief`** | Before any code, writes the task back as a short brief you confirm: your words, your focus, your loose words mapped to the terms a professional would use, checkable "done means", scope, what not to touch. | You type it |
 | **`/define-done`** | Any time, in one sentence: turns your goal into checkable criteria, each with an owner (agent or you) and how far it must go (built, live, proven on live). Asks at most three questions, each with a default. | You type it |
 | **`/is-done`** | Runs every check of that definition now and shows what is met, what is left, and whose move it is. Changes nothing but the definition's evidence. | You type it |
 | **`/done`** | Does the agent's part of what is left, proves every criterion again, closes the records, and says "done" only if it is. `/done force: <reason>` closes with the gaps on record. | You type it |
@@ -482,6 +482,10 @@ writes the task back as a brief for you to confirm or correct before anything is
 
 - **Your words, quoted.** The task and the focus are kept verbatim, and the brief never
   turns the model's preference into your requirement.
+- **Your words → the terms.** Up to six loose phrases from the request, each mapped to the
+  term a professional would use, with one line on what it means here. A term never adds a
+  requirement; a phrase with two readings becomes an open question. Your quoted words stay
+  in the task and focus.
 - **A focus changes priority, not scope.** It says where effort goes first and what is
   checked hardest. The rest is still done to the normal standard.
 - **"Done means" is checkable:** a command, a URL, a test, a screenshot. It's what the
