@@ -846,6 +846,35 @@ check "/idea stops for approval and saves the definition only through done-contr
 check "/plan reads the brief and the definition, and stops for approval" "grep -qF 'BRIEF.md' \"$CMDS/plan.md\" && grep -qF 'done-contract.sh path' \"$CMDS/plan.md\" && grep -qF 'Stop and wait' \"$CMDS/plan.md\" && grep -qF 'is not approval' \"$CMDS/plan.md\""
 check "/plan asks for every field on every step, Needs included" "( for w in 'For the AI' 'Why:' 'Needs:' 'Check:' 'Door:' 'Covers:'; do grep -qF \"\$w\" \"$CMDS/plan.md\" || exit 1; done )"
 check "/prepare refuses an unapproved plan and waits for go or start" "grep -qF 'PLAN.md' \"$CMDS/prepare.md\" && grep -qF 'not approved yet' \"$CMDS/prepare.md\" && grep -qF 'Stop and wait' \"$CMDS/prepare.md\" && grep -qF '\`go\` / \`start\`' \"$CMDS/prepare.md\""
+PC="$REPO/scripts/plan-check.sh"; PF="$REPO/tests/fixtures"; PT=$(mktemp -d)
+mut() { sed "$1" "$PF/plan-good.md" > "$PT/m.md"; bash "$PC" check "$PT/m.md" 2>&1; }
+check "plan-check: a complete plan passes" "bash '$PC' check '$PF/plan-good.md' >/dev/null"
+check "plan-check: a criterion no step covers is refused" "! bash '$PC' check '$PF/plan-good.md' '$PF/plan-contract.md' 2>&1 | grep -q 'C2 is covered by no step' && exit 1; bash '$PC' check '$PF/plan-good.md' '$PF/plan-contract.md' >/dev/null; [ \$? = 1 ]"
+check "plan-check: a leaf of size L is refused" "mut 's/^- Size: S/- Size: L/' | grep -q 'Size L is too big'"
+check "plan-check: a one-way door with no approver is refused" "mut 's/^- Door: two-way/- Door: one-way/' | grep -q 'names no approver'"
+check "plan-check: a check that cannot fail (vague word) is refused" "mut 's/expect 1; today: 0/expect it works properly; today: 0/' | grep -q 'cannot fail'"
+check "plan-check: a check with no 'today' is refused" "mut 's/; today: 0//' | grep -q 'what it shows today'"
+check "plan-check: a dependency on a step that does not exist is refused" "mut 's/^- Depends on: none/- Depends on: 9/' | grep -q 'does not exist'"
+check "plan-check: a missing field is named" "mut '/^- Why:/d' | grep -q 'missing \"Why\"'"
+check "plan-check: needs merges and names the steps that use each" "bash '$PC' needs '$PF/plan-good.md' | grep -q 'index.html.*1'"
+check "plan-check: a model that does not fit the complexity is refused" "mut 's/^- Model: Sonnet 5.5/- Model: Fable 5.2/' | grep -q 'does not fit low complexity'"
+check "plan-check: a step with no Complexity is refused" "mut '/^- Complexity:/d' | grep -q 'missing \"Complexity\"'"
+check "plan-check: steps lists write paths and the model" "bash '$PC' steps '$PF/plan-good.md' | grep -q 'index.html.sonnet'"
+# plan-run: any number of agents may ask at once, and no step is ever handed out twice.
+RUN="$REPO/scripts/plan-run.sh"; SW="$PT/swarm"; mkdir -p "$SW"; cp "$PF/plan-swarm.md" "$SW/PLAN.md"; SP="$SW/PLAN.md"
+check "plan-run: waves put a step after its dependencies" "bash '$RUN' waves '$SP' | awk -F'\t' '\$2==\"2.1\"{a=\$1} \$2==\"2.2\"{b=\$1} \$2==\"3\"{c=\$1} END{exit !(a<b && b<c)}'"
+check "plan-run: only steps with no unfinished dependency are ready" "[ \"\$(bash '$RUN' ready '$SP' | cut -f1 | tr '\n' ' ')\" = '1 2.1 ' ] || [ \"\$(bash '$RUN' ready '$SP' | cut -f1 | tr '\n' ' ')\" = '2.1 1 ' ]"
+check "plan-run: the models filter only offers that model's steps" "[ \"\$(bash '$RUN' ready '$SP' sonnet | cut -f1)\" = 2.1 ]"
+for a in 1 2 3 4 5 6; do bash "$RUN" next "$SP" "agent$a" > "$SW/n$a" & done; wait
+check "plan-run: six agents asking at once get each step at most once" "[ \"\$(cat '$SW'/n? | grep -vc -e WAIT)\" = 2 ] && [ -z \"\$(cat '$SW'/n? | grep -v WAIT | sort | uniq -d)\" ]"
+check "plan-run: a claimed step cannot be claimed again" "! bash '$RUN' claim '$SP' 2.1 other 2>/dev/null"
+bash "$RUN" done "$SP" 2.1 ok >/dev/null; bash "$RUN" done "$SP" 1 ok >/dev/null
+check "plan-run: finishing a step releases its dependant" "bash '$RUN' ready '$SP' | cut -f1 | grep -qx 2.2"
+bash "$RUN" claim "$SP" 2.2 a >/dev/null; bash "$RUN" done "$SP" 2.2 ok >/dev/null; bash "$RUN" claim "$SP" 3 a >/dev/null; bash "$RUN" done "$SP" 3 ok >/dev/null
+check "plan-run: two steps writing the same file are never ready together" "bash '$RUN' claim '$SP' 4 a >/dev/null; ! bash '$RUN' ready '$SP' | cut -f1 | grep -qx 5"
+check "plan-run: release gives a step back" "bash '$RUN' release '$SP' 4 >/dev/null; bash '$RUN' ready '$SP' | cut -f1 | grep -qx 4"
+check "plan-run: order carries the goal and only that step" "bash '$RUN' order '$SP' 5 | grep -q '^## Goal' && bash '$RUN' order '$SP' 5 | grep -q 'Fit a 360 px' && ! bash '$RUN' order '$SP' 5 | grep -q 'Remember the last tip'"
+rm -rf "$PT"
 check "/prepare never prints secret values or does the user's items" "grep -qF 'Never print secret values' \"$CMDS/prepare.md\" && grep -qF 'Never do a \`user\` item' \"$CMDS/prepare.md\""
 # /swarm and /adventure: every row of each mix table must match the swarm formula.
 for mc in swarm adventure; do

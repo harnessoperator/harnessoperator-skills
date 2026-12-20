@@ -19,7 +19,7 @@ Run every command from the session's working directory (umbrella rule as in `/ch
 
 ## 2. Collect the needs
 
-Go through every step and substep of the plan and read its **Needs** line. Build one list:
+Start from the plan's own words: `bash ~/.claude/hooks/harnessoperator/plan-check.sh needs "$d/PLAN.md"` prints every declared need, merged, with the steps that use it. Then go through the steps and substeps yourself (their **Touches**, **For the AI** and **Check** lines) for what the plan forgot. Build one list:
 
 - Merge duplicates: the same need for several steps is one item, listing every step that uses it.
 - Add what the plan forgot but the steps clearly require (a tool a command needs, a folder a path points at). Mark these `added by /prepare`; they are the user's to veto.

@@ -7,7 +7,7 @@ This is the long-form companion to the [README](../README.md): what every skill 
 fourteen situations where they change the outcome, and why they are worth running if you
 operate AI coding agents all day. Install and configuration details stay in the README.
 
-19 commands · 5 hooks · 348 black-box tests · CI on Ubuntu and macOS · needs only bash and jq
+19 commands · 5 hooks · 369 black-box tests · CI on Ubuntu and macOS · needs only bash and jq
 
 ---
 
@@ -143,11 +143,17 @@ After the idea and "done" are agreed, `/plan` writes the work down step by step,
 /prepare
 ```
 
-- `/plan` first tests the premise (is doing it this way what you actually want?) and restates
-  the goal and its top assumptions. Then every step and substep gets the same fields: title,
-  what, instructions for the AI, why, **needs**, a binary check, one-way or two-way door, and
-  the criteria it moves. A criterion with no step, or a step with no criterion, is fixed first.
-  It saves `PLAN.md` next to the brief and stops for your approval.
+- `/plan` reads the real code and runs the project's own checks first, so the plan starts
+  from a measured baseline. It tests the premise, lists what the plan bets on, and puts the
+  riskiest unknown first as a spike. Every step then carries the same fields: exact files
+  (read or write), **needs**, dependencies, what it produces, a binary check that says what it
+  shows today, edge cases, the way back, a one-way or two-way door, the criteria it moves, a
+  size, a complexity and the cheapest model that can do it (Sonnet 5.5, Opus 5.5 or Fable 5.2).
+  A script refuses a plan with a gap, then a cold-reading agent and a hostile reviewer attack
+  it, and it stops for your approval.
+- An approved plan runs with any number of agents: `/swarm 8` takes the plan's steps in
+  dependency order, at most eight at a time, each on its own model, never two on the same
+  file. One agent runs the same plan one step at a time.
 - `/prepare` refuses an unapproved plan. It merges the needs of all steps into one list,
   checks each against the machine (files, commands, tools, keys by name only), and shows what
   is yours to provide, what it can prepare, and what waits on others. You change the list;
@@ -617,7 +623,7 @@ over, with files, hooks and checks instead of reminders.
 - **Tuned on real sessions.** The evidence gate was replayed over 408 real turns before it
   shipped. Each false alarm it raised in live use became a regression test.
 - **No dependencies.** bash, jq and git. It runs on macOS's stock bash 3.2 and on Linux,
-  with 348 black-box tests on both in CI. Installing twice changes nothing, and uninstall
+  with 369 black-box tests on both in CI. Installing twice changes nothing, and uninstall
   removes it all.
 
 ## Install
