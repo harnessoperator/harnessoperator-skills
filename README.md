@@ -4,7 +4,7 @@
 These skills make it remember, agree and prove.</strong></p>
 
 **What this is:** add-ons for [Claude Code](https://docs.claude.com/en/docs/claude-code)
-that fix the ways long agent sessions go wrong. They include 17 slash commands and 5 hooks
+that fix the ways long agent sessions go wrong. They include 19 slash commands and 5 hooks
 that run on their own. You install them with one script. They need only `bash` and `jq`,
 and nothing leaves your machine.
 
@@ -41,6 +41,8 @@ keep the state on disk instead.
 |---|---|---|
 | **`/idea <idea>`** | Starts new work from an idea in your own words: researches it deeply (code, docs, primary sources), writes a plan and proposes what done means, then stops for you to approve or change both. On approval it saves them as the brief and the definition of done. | You type it |
 | **`/brief`** | Before any code, writes the task back as a short brief you confirm: your words, your focus, checkable "done means", scope, what not to touch. | You type it |
+| **`/plan`** | Turns the agreed brief and definition of done into a detailed plan: every step and substep has a title, a short description, instructions for the AI, its purpose, what it needs to be done the best way, a binary check, and which criteria it covers. Attacks the premise first, then stops for your approval. | You type it |
+| **`/prepare`** | Collects the needs of every step of the approved plan into one checked list (yours, mine, waiting on others), waits for your changes, and on `go` or `start` prepares what is the agent's and begins the plan. | You type it |
 | **`/define-done`** | Any time, in one sentence: turns your goal into checkable criteria, each with an owner (agent or you) and how far it must go (built, live, proven on live). Asks at most three questions, each with a default. | You type it |
 | **`/is-done`** | Runs every check of that definition now and shows what is met, what is left, and whose move it is. Changes nothing but the definition's evidence. | You type it |
 | **`/done`** | Does the agent's part of what is left, proves every criterion again, closes the records, and says "done" only if it is. `/done force: <reason>` closes with the gaps on record. | You type it |
@@ -125,7 +127,7 @@ own entries, and backs up every file it changes first
 
 | Installs | To |
 |---|---|
-| `commands/checkpoint.md`, `commands/summary.md`, `commands/swarm.md`, `commands/context-audit.md`, `commands/compact-check.md`, `commands/lesson.md`, `commands/distill.md`, `commands/try.md`, `commands/adventure.md`, `commands/decision.md`, `commands/idea.md`, `commands/brief.md`, `commands/doctor.md`, `commands/cure.md`, `commands/define-done.md`, `commands/is-done.md`, `commands/done.md` | `~/.claude/commands/` |
+| `commands/checkpoint.md`, `commands/summary.md`, `commands/swarm.md`, `commands/context-audit.md`, `commands/compact-check.md`, `commands/lesson.md`, `commands/distill.md`, `commands/try.md`, `commands/adventure.md`, `commands/decision.md`, `commands/idea.md`, `commands/plan.md`, `commands/prepare.md`, `commands/brief.md`, `commands/doctor.md`, `commands/cure.md`, `commands/define-done.md`, `commands/is-done.md`, `commands/done.md` | `~/.claude/commands/` |
 | `hooks/checkpoint.sh` | `~/.claude/hooks/harnessoperator/checkpoint.sh` |
 | `hooks/evidence-gate.sh` | `~/.claude/hooks/harnessoperator/evidence-gate.sh` |
 | `hooks/brief-guard.sh` | `~/.claude/hooks/harnessoperator/brief-guard.sh` |
@@ -700,7 +702,7 @@ checkpoints stay in `~/.claude/checkpoints/`; delete that folder to remove them 
 bash tests/test-checkpoint.sh
 ```
 
-280 black-box tests run the real hook, helper scripts, installer and uninstaller against a temporary
+348 black-box tests run the real hook, helper scripts, installer and uninstaller against a temporary
 `HOME`, so your own `~/.claude` is never touched. They cover hardlinks, retention,
 session-aware pointers, path handling, permissions, installer idempotency and
 uninstall. CI runs them on Ubuntu and macOS, and runs ShellCheck. See

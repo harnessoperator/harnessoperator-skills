@@ -275,7 +275,7 @@ inst() { HOME="$1" "$SH" "$REPO/install.sh" >/dev/null 2>&1; }
 inst "$ih"; inst "$ih"; cp "$C/CLAUDE.md" "$sandbox/md2"; inst "$ih"
 count() { jq --arg c "$IH" "[.hooks.$1[]?.hooks[] | select(.command==\$c)] | length" "$S"; }
 check "install: hook installed and executable" '[ -x "$IH" ]'
-check "install: commands installed" '[ -f "$C/commands/checkpoint.md" ] && [ -f "$C/commands/summary.md" ] && [ -f "$C/commands/swarm.md" ] && [ -f "$C/commands/adventure.md" ] && [ -f "$C/commands/context-audit.md" ] && [ -f "$C/commands/compact-check.md" ] && [ -f "$C/commands/lesson.md" ] && [ -f "$C/commands/decision.md" ] && [ -f "$C/commands/brief.md" ] && [ -f "$C/commands/doctor.md" ] && [ -f "$C/commands/cure.md" ] && [ -f "$C/commands/define-done.md" ] && [ -f "$C/commands/is-done.md" ] && [ -f "$C/commands/done.md" ] && [ -f "$C/commands/idea.md" ]'
+check "install: commands installed" '[ -f "$C/commands/checkpoint.md" ] && [ -f "$C/commands/summary.md" ] && [ -f "$C/commands/swarm.md" ] && [ -f "$C/commands/adventure.md" ] && [ -f "$C/commands/context-audit.md" ] && [ -f "$C/commands/compact-check.md" ] && [ -f "$C/commands/lesson.md" ] && [ -f "$C/commands/decision.md" ] && [ -f "$C/commands/brief.md" ] && [ -f "$C/commands/doctor.md" ] && [ -f "$C/commands/cure.md" ] && [ -f "$C/commands/define-done.md" ] && [ -f "$C/commands/is-done.md" ] && [ -f "$C/commands/done.md" ] && [ -f "$C/commands/idea.md" ] && [ -f "$C/commands/plan.md" ] && [ -f "$C/commands/prepare.md" ]'
 check "install: helper scripts beside the hook, executable" '[ -x "$(dirname "$IH")/context-inventory.sh" ] && [ -x "$(dirname "$IH")/compact-check.sh" ] && [ -x "$(dirname "$IH")/lesson-search.sh" ] && [ -x "$(dirname "$IH")/decision-log.sh" ] && [ -x "$(dirname "$IH")/lesson-mine.sh" ] && [ -x "$(dirname "$IH")/done-contract.sh" ]'
 check "install: /distill and its scripts" '[ -f "$C/commands/distill.md" ] && [ -x "$(dirname "$IH")/distill-gather.sh" ] && [ -x "$(dirname "$IH")/distill-check.sh" ]'
 for e in PreCompact PostCompact SessionStart; do
@@ -843,6 +843,10 @@ check "/try refuses the boring answer and reports what is real and what is not" 
 # /idea reuses /brief and /define-done instead of copying them, and must stop before it saves or builds.
 check "/idea passes \$ARGUMENTS and reads brief.md and define-done.md fresh" "grep -qF '\$ARGUMENTS' \"$CMDS/idea.md\" && grep -qF 'commands/brief.md' \"$CMDS/idea.md\" && grep -qF 'commands/define-done.md' \"$CMDS/idea.md\" && [ -f \"$CMDS/brief.md\" ] && [ -f \"$CMDS/define-done.md\" ]"
 check "/idea stops for approval and saves the definition only through done-contract.sh" "grep -qF 'Stop here and wait for the answer' \"$CMDS/idea.md\" && grep -qF 'is not approval' \"$CMDS/idea.md\" && grep -qF 'done-contract.sh save' \"$CMDS/idea.md\" && grep -qF 'Never merge, deploy, publish or send' \"$CMDS/idea.md\""
+check "/plan reads the brief and the definition, and stops for approval" "grep -qF 'BRIEF.md' \"$CMDS/plan.md\" && grep -qF 'done-contract.sh path' \"$CMDS/plan.md\" && grep -qF 'Stop and wait' \"$CMDS/plan.md\" && grep -qF 'is not approval' \"$CMDS/plan.md\""
+check "/plan asks for every field on every step, Needs included" "( for w in 'For the AI' 'Why:' 'Needs:' 'Check:' 'Door:' 'Covers:'; do grep -qF \"\$w\" \"$CMDS/plan.md\" || exit 1; done )"
+check "/prepare refuses an unapproved plan and waits for go or start" "grep -qF 'PLAN.md' \"$CMDS/prepare.md\" && grep -qF 'not approved yet' \"$CMDS/prepare.md\" && grep -qF 'Stop and wait' \"$CMDS/prepare.md\" && grep -qF '\`go\` / \`start\`' \"$CMDS/prepare.md\""
+check "/prepare never prints secret values or does the user's items" "grep -qF 'Never print secret values' \"$CMDS/prepare.md\" && grep -qF 'Never do a \`user\` item' \"$CMDS/prepare.md\""
 # /swarm and /adventure: every row of each mix table must match the swarm formula.
 for mc in swarm adventure; do
   swarm_ok=1; swarm_rows=0

@@ -7,7 +7,7 @@ This is the long-form companion to the [README](../README.md): what every skill 
 fourteen situations where they change the outcome, and why they are worth running if you
 operate AI coding agents all day. Install and configuration details stay in the README.
 
-17 commands · 5 hooks · 280 black-box tests · CI on Ubuntu and macOS · needs only bash and jq
+19 commands · 5 hooks · 348 black-box tests · CI on Ubuntu and macOS · needs only bash and jq
 
 ---
 
@@ -38,7 +38,7 @@ by hand, and the skill that takes each one over.
 | Stage | Skills | What happens |
 |---|---|---|
 | **Open** | startup pointer · project picking · decision count | The session is told where the last checkpoint is and how many decisions are in force. In a workspace folder, it settles the project first. |
-| **Agree** | `/idea` · `/brief` · `/define-done` | Task, focus and checkable "done means", confirmed before any code, or defined mid-session in one sentence. |
+| **Agree** | `/idea` · `/brief` · `/define-done` · `/plan` · `/prepare` | Task, focus and checkable "done means", confirmed before any code, or defined mid-session in one sentence. |
 | **Build** | `/swarm` · `/lesson` · `/decision` | Fan out across agents. Corrections become rules. Choices are logged. |
 | **Explore** | `/try` · `/adventure` | Step off the safe path: one bold build, or many at once, each in its own worktree and never merged. |
 | **Freeze** | `/checkpoint` · `/compact-check` | A verified record, then a three-line answer: compact now, and is it safe? |
@@ -132,6 +132,30 @@ art), writes a plan and proposes what done means, then stops.
 
 **What's different:** an idea becomes a researched plan and a checkable finish line in one
 round trip, and you agree both before any code is written.
+
+#### `/plan`, then `/prepare`
+
+After the idea and "done" are agreed, `/plan` writes the work down step by step, and
+`/prepare` gets everything in place before the first step starts.
+
+```
+/plan
+/prepare
+```
+
+- `/plan` first tests the premise (is doing it this way what you actually want?) and restates
+  the goal and its top assumptions. Then every step and substep gets the same fields: title,
+  what, instructions for the AI, why, **needs**, a binary check, one-way or two-way door, and
+  the criteria it moves. A criterion with no step, or a step with no criterion, is fixed first.
+  It saves `PLAN.md` next to the brief and stops for your approval.
+- `/prepare` refuses an unapproved plan. It merges the needs of all steps into one list,
+  checks each against the machine (files, commands, tools, keys by name only), and shows what
+  is yours to provide, what it can prepare, and what waits on others. You change the list;
+  on `go` or `start` it prepares its own items, asks first before downloads, system-wide
+  installs or anything that spends money, and begins step 1. `prepare only` stops before it.
+
+**What's different:** nothing starts with a missing key or a check that cannot run. Needs are
+found up front, once, instead of one blocked step at a time.
 
 #### `/define-done [goal]`, `/is-done`, `/done`
 
@@ -593,7 +617,7 @@ over, with files, hooks and checks instead of reminders.
 - **Tuned on real sessions.** The evidence gate was replayed over 408 real turns before it
   shipped. Each false alarm it raised in live use became a regression test.
 - **No dependencies.** bash, jq and git. It runs on macOS's stock bash 3.2 and on Linux,
-  with 280 black-box tests on both in CI. Installing twice changes nothing, and uninstall
+  with 348 black-box tests on both in CI. Installing twice changes nothing, and uninstall
   removes it all.
 
 ## Install

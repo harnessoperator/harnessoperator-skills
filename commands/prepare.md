@@ -1,0 +1,93 @@
+---
+description: Gather everything an approved plan needs before any building - collects the needs of every step into one checked list, waits for your changes, and on "go" or "start" prepares what is the agent's and begins the plan
+argument-hint: "[empty | go | start | prepare only | changes to the list]"
+---
+
+Get everything in place that the plan's steps need, so nothing stops the work halfway. Arguments: $ARGUMENTS
+
+`/prepare` reads `PLAN.md` (from `/plan`). It does not plan and does not build until told. It writes `PREPARE.md` beside the plan.
+
+Run every command from the session's working directory (umbrella rule as in `/checkpoint`).
+
+## 1. Find the plan
+
+`d=$(bash ~/.claude/hooks/harnessoperator/checkpoint-dir.sh)`; read `$d/PLAN.md`, `$d/BRIEF.md` and the definition (`bash ~/.claude/hooks/harnessoperator/done-contract.sh path`).
+
+- **No `PLAN.md`:** say so and offer `/plan`. Stop.
+- **Plan `status: draft`:** say "The plan is not approved yet", show nothing else, and stop. Preparing for a plan that may change wastes work.
+- **An earlier `PREPARE.md`:** this is a continuation. Re-check each item against the world now (step 3), keep the ids, and show only what changed.
+
+## 2. Collect the needs
+
+Go through every step and substep of the plan and read its **Needs** line. Build one list:
+
+- Merge duplicates: the same need for several steps is one item, listing every step that uses it.
+- Add what the plan forgot but the steps clearly require (a tool a command needs, a folder a path points at). Mark these `added by /prepare`; they are the user's to veto.
+- Group by kind: `info`, `access`, `files`, `tools`, `environment`, `approvals`, `time`.
+- Give each item an id `N1, N2 ...` and keep it forever.
+
+Each item has:
+
+- **Need:** its exact name.
+- **Used by:** the step ids.
+- **State:** `ready` (checked just now), `missing`, `unknown` (could not check), `waived` (the user said to skip).
+- **Owner:** `agent` (I can get it), `user` (only the user can: sign in, decide, pay, provide a file), `external` (wait for a third party or a queue).
+- **How:** the exact command, URL, path or question that gets it. Unavailable? Say what to do instead.
+- **Ready when:** a binary check, in backticks where it is a command.
+
+## 3. Check what is already there
+
+Check each item now, don't answer from memory: does the file exist, does the command run (`command -v`, `--version`), is the MCP tool or skill loaded, is the host reachable, is the key set (check that the variable or file exists and is non-empty; never print the value). A check you could not run is `unknown`, never `ready`.
+
+Also check that the environment can actually run each step's **Check**: the test, type-check, lint or script it names exists and runs on this machine. A step whose check cannot run is a missing need (`tools` or `environment`), found now rather than at the end.
+
+Reading and checking only. Install nothing, download nothing, create nothing, spend nothing in this step.
+
+## 4. Show the list and wait
+
+Show:
+
+```
+## Prepare — <project> — <plan goal, short>   (<PLAN.md path>)
+<n> needs · <n> ready · <n> missing · <n> unknown
+
+### Yours to provide
+- N3 · info · <need> — used by 2.1, 4 — <the exact question or action>
+
+### Mine to prepare
+- N5 · tools · <need> — used by 1.2 — how: `<command>` — ready when: `<check>`
+
+### Waiting on others
+### Already ready
+### Added by /prepare (veto any)
+```
+
+End with one line: "Change anything, or say `go` / `start`." `go` and `start` mean the same.
+
+**Stop and wait.** Silence, a question back or "looks fine" is not a go. Changes (add, remove, waive, reword, move an owner): apply them, quote the user's words in History, show the changed items, wait again. A need the user waives is recorded as waived and the dependent step is flagged, not hidden.
+
+Save the list as `$d/PREPARE.md` (archive an earlier one like `/brief` does: `mv` to `PREPARE-<date>.md`) with a short header (plan path, definition path, status `listed`), the items with every field above, and a History section. No secret values.
+
+## 5. On "go" or "start"
+
+1. Set the status to `preparing`.
+2. Do every `agent` item, in order of the steps that need them first. After each, run its **Ready when** and write the evidence beside it (`<YYYY-MM-DD HH:MM> — <quoted result>`).
+   - Stay inside the plan and the brief's scope and Don't touch.
+   - **Ask first, even now:** downloading files from the internet (name, source, size), installing system-wide software, creating accounts, anything that spends money or is one-way. The user's "go" covers preparing what the list showed, not these.
+   - A need that fails twice the same way: write `blocked: <what was tried, what it showed>`, go on to the next. No third way without the user.
+   - Never do a `user` item. Never fabricate a value for one.
+3. Re-check every item fresh. Then:
+   - **All `ready` or `waived`:** status `ready`. Say "Prepared: <n> of <n>" and list nothing else.
+   - **User items or blockers left:** status `waiting`. List each with its exact action and which steps it holds back. Steps whose needs are all ready may start anyway; name them.
+
+## 6. Start the work
+
+Unless the user said "prepare only": when the status is `ready`, begin the plan's step 1 now, following it as the recipe. Where only some steps are blocked, begin the first unblocked step and say which are held. Each step's own **Check** is run before moving on; each one-way door waits for its named approver.
+
+With `prepare only`, stop after step 5 and say "Ready. Say `start` to begin step 1."
+
+Rules:
+- The plan's Needs are the source; this command collects and verifies, it does not redesign the plan. A needed change to a step goes back through `/plan`.
+- Exact paths, commands and URLs. Never print secret values; refer to credentials by name.
+- Never merge, deploy, publish, send or spend as part of preparing.
+- If the `harness-operator` MCP tools are available, send `report_status` with the one-line state at the start and end.

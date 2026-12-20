@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **`/plan` and `/prepare`: a detailed plan, then everything it needs, before any build.** `/plan` reads the brief and the definition of done, attacks the premise, and writes `PLAN.md`: each step and substep has a title, what, instructions for the AI, why, needs, a binary check, one-way or two-way door, and the criteria it covers, with a criterion-to-step coverage table. It stops for approval. `/prepare` refuses an unapproved plan, merges all needs into one checked list (yours, mine, waiting on others), waits for changes, and on `go` or `start` prepares the agent's part and begins step 1 (`prepare only` stops before it). It asks first before downloads, system-wide installs and spending. Nineteen commands. 4 new tests (348 in all).
 - **New hook `checkpoint-guard.sh` (PreToolUse) enforces two checkpoint rules in code.** An edit, write or shell command that adds a numbered `## D<n>` heading to a `DECISIONS.md` by hand is refused with the `decision-log.sh add` command to use; superseding an entry still works. A `CHECKPOINT.md` written without `session: <this session>` is refused. `HO_CHECKPOINT_GUARD=off` disables it; `/doctor` checks it.
 - **New `scripts/checkpoint-own.sh`:** sorts a checkpoint folder's files by their `session:` line and prints only this session's. `/checkpoint` and `/summary` take their sources from it, so another session's work is named, never merged in.
 
