@@ -1,0 +1,6 @@
+{"need":"I have to leave in five minutes and the work is half finished","must":["checkpoint"]}
+{"need":"what was I doing in this repo before the weekend","must":["summary"]}
+{"need":"why did we choose Postgres, I do not want to argue it a third time","must":["decision"]}
+{"need":"it ignored my note about commit messages for the second session in a row","must":["lesson"]}
+{"need":"that went well, can the next project start from it without me explaining everything","must":["distill"]}
+{"need":"the conversation is getting long, will I lose anything if it gets shortened","must":["compact-check"]}

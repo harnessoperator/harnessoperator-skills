@@ -7,7 +7,7 @@ This is the long-form companion to the [README](../README.md): what every skill 
 fourteen situations where they change the outcome, and why they are worth running if you
 operate AI coding agents all day. Install and configuration details stay in the README.
 
-20 commands · 5 hooks · 433 black-box tests · CI on Ubuntu and macOS · needs only bash and jq
+20 commands · 5 hooks · 439 black-box tests · CI on Ubuntu and macOS · needs only bash and jq
 
 ---
 
@@ -345,8 +345,9 @@ things is the right one here".
 - It chooses among the five by their `use when` and `not when` lines, opens only the one
   it chose, and says so when the source does not hold the answer.
 - `/router build <source>` counts the items, collects real needs first, writes the cards
-  and situations, and proves them: a script check, the needs as evals, a blind agent, and
-  a second agent that guesses what people would type for ten items.
+  and situations, and proves them: a script check, the needs as evals, a held-out set that is
+  never fixed against, a blind agent, and a second agent that guesses what people would
+  type for ten items.
 
 **What's different:** the describing is done once and the routing on every question, so
 the description is treated as the product. `router.sh check` refuses a card whose own

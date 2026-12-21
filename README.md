@@ -428,11 +428,19 @@ was described once, for exactly that purpose.
   `not when`, opens only what it picked, and says so when nothing fits.
 - **Describing is done once, so it is checked hard.** `router.sh check` refuses a card
   with a vague or missing line, an ask that sits on two cards, and an ask that does not
-  find its own card once that ask is taken out of it. `router.sh eval` runs the real
-  needs you wrote before the cards. A blind agent and a describer test finish the proof.
+  find its own card once that ask is taken out of it, through the same path `find` uses.
+  `router.sh eval` runs the real needs you wrote before the cards. A blind agent and a
+  describer test finish the proof.
+- **The honest number is kept apart.** Evals get fixed against until they pass, so their
+  pass rate says little about a new need. `router.sh eval <name> --holdout` runs needs
+  nobody fixes the router against, reports the number and never fails.
+- **A guess is treated as a guess.** A situation the agent chose outranks the words of
+  the need and removes its `never` cards. One the script guessed from a word counts for
+  less than a full word match and only moves its `never` cards down, with a warning.
 
-Measured on a 226-item source with its 34 written needs: cards alone found the right item
-for 12; the same cards with 43 situations found it for 32.
+Measured on a 226-item source, on needs it was never fixed against: 12 needs written by
+a reviewer found the right item for 9 when the script guessed the situation and for 11
+when the situation was chosen (5 and 8 before the scoring in this version).
 
 ### `/decision`: settled once, not argued again
 
@@ -736,7 +744,7 @@ checkpoints stay in `~/.claude/checkpoints/`; delete that folder to remove them 
 bash tests/test-checkpoint.sh
 ```
 
-433 black-box tests run the real hook, helper scripts, installer and uninstaller against a temporary
+439 black-box tests run the real hook, helper scripts, installer and uninstaller against a temporary
 `HOME`, so your own `~/.claude` is never touched. They cover hardlinks, retention,
 session-aware pointers, path handling, permissions, installer idempotency and
 uninstall. CI runs them on Ubuntu and macOS, and runs ShellCheck. See
