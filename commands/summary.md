@@ -30,6 +30,7 @@ Steps:
    - If this conversation already holds the compact summary (it begins "This session is being continued…"), skip reading `latest.md`; it is the same text.
    - Add any work in this conversation that happened after the newest timestamp.
    - If `$d/DECISIONS.md` exists, take its active decisions: `bash ~/.claude/hooks/harnessoperator/decision-log.sh list`.
+   - If `$d/PLAN.run/` exists, a plan is being run: take `bash ~/.claude/hooks/harnessoperator/plan-run.sh status "$d/PLAN.md"` (every step, its state, and the summary line with the next action).
    - **Re-check live state** in every repo the checkpoint names:
      `git status -sb; git branch -vv; git log --oneline -10 --all --decorate; git log --branches --not --remotes --oneline`
      Also run health or URL checks where the checkpoint claims a deploy.

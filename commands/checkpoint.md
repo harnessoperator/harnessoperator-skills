@@ -15,6 +15,7 @@ Steps:
 3. **Verify** every repo touched. Report what IS, not what was planned:
    `git status -sb; git branch -vv; git log --oneline -15 --all --decorate; git log --branches --not --remotes --oneline; git worktree list`
    The `--not --remotes` line is the one that shows unpushed branches without an upstream. Also check deploy and health state where relevant. Mark anything unchecked `UNVERIFIED`.
+   If `$d/PLAN.run/` exists, a plan is being run: put the output of `bash ~/.claude/hooks/harnessoperator/plan-run.sh status "$d/PLAN.md"` under State of the world, and make its next action step 1 of Resume here, so a compaction mid-run does not lose the coordinator's place.
 4. **Archive, then write.** Move the previous checkpoint aside, named by when it was written, so every earlier state stays on disk:
    `[ -f "$d/CHECKPOINT.md" ] && mv "$d/CHECKPOINT.md" "$d/CHECKPOINT-$(date -r "$d/CHECKPOINT.md" +%F_%H%M%S).md"`
    Then write a fresh `$d/CHECKPOINT.md`, with `session: <the value of $CLAUDE_CODE_SESSION_ID>` on the line under its title. The checkpoint guard refuses a `CHECKPOINT.md` without it. Keep `## History` at the bottom, with one line per checkpoint: `- <YYYY-MM-DD HH:MM> — <one-line state>`.

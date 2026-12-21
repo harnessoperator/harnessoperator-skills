@@ -15,6 +15,8 @@ This command measures. It changes no project file, pushes nothing and deploys no
 - **It doesn't, but another session left an open one here** (`… others`): show its goal and ask one line, "Pick this up?" On yes, save a copy as this session's contract with `- continues: <old session>` added to the header, keeping its `id`; the old file is then no longer listed as open. A contract is never picked up without that yes.
 - **Nothing:** read `~/.claude/commands/define-done.md` and follow its steps 2, 3 and 5 on the user's requests in this conversation, with `agreed: inferred`. Show the inferred definition above the report and ask the user to confirm or correct it. Still run the report against it.
 
+**A plan is running:** if `$(bash ~/.claude/hooks/harnessoperator/checkpoint-dir.sh)/PLAN.run/` exists, run `bash ~/.claude/hooks/harnessoperator/plan-run.sh status <that folder>/PLAN.md` and put its summary line (steps done, running, failed, refuted, todo, next action) at the top of the report. Steps finishing is not done; the criteria below decide.
+
 ## 2. Check every criterion now
 
 For each line under "Done means", in ladder order:

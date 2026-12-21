@@ -275,7 +275,7 @@ inst() { HOME="$1" "$SH" "$REPO/install.sh" >/dev/null 2>&1; }
 inst "$ih"; inst "$ih"; cp "$C/CLAUDE.md" "$sandbox/md2"; inst "$ih"
 count() { jq --arg c "$IH" "[.hooks.$1[]?.hooks[] | select(.command==\$c)] | length" "$S"; }
 check "install: hook installed and executable" '[ -x "$IH" ]'
-check "install: commands installed" '[ -f "$C/commands/checkpoint.md" ] && [ -f "$C/commands/summary.md" ] && [ -f "$C/commands/swarm.md" ] && [ -f "$C/commands/adventure.md" ] && [ -f "$C/commands/context-audit.md" ] && [ -f "$C/commands/compact-check.md" ] && [ -f "$C/commands/lesson.md" ] && [ -f "$C/commands/decision.md" ] && [ -f "$C/commands/brief.md" ] && [ -f "$C/commands/doctor.md" ] && [ -f "$C/commands/cure.md" ] && [ -f "$C/commands/define-done.md" ] && [ -f "$C/commands/is-done.md" ] && [ -f "$C/commands/done.md" ] && [ -f "$C/commands/idea.md" ]'
+check "install: commands installed" '[ -f "$C/commands/checkpoint.md" ] && [ -f "$C/commands/summary.md" ] && [ -f "$C/commands/swarm.md" ] && [ -f "$C/commands/adventure.md" ] && [ -f "$C/commands/context-audit.md" ] && [ -f "$C/commands/compact-check.md" ] && [ -f "$C/commands/lesson.md" ] && [ -f "$C/commands/decision.md" ] && [ -f "$C/commands/brief.md" ] && [ -f "$C/commands/doctor.md" ] && [ -f "$C/commands/cure.md" ] && [ -f "$C/commands/define-done.md" ] && [ -f "$C/commands/is-done.md" ] && [ -f "$C/commands/done.md" ] && [ -f "$C/commands/idea.md" ] && [ -f "$C/commands/plan.md" ] && [ -f "$C/commands/prepare.md" ]'
 check "install: helper scripts beside the hook, executable" '[ -x "$(dirname "$IH")/context-inventory.sh" ] && [ -x "$(dirname "$IH")/compact-check.sh" ] && [ -x "$(dirname "$IH")/lesson-search.sh" ] && [ -x "$(dirname "$IH")/decision-log.sh" ] && [ -x "$(dirname "$IH")/lesson-mine.sh" ] && [ -x "$(dirname "$IH")/done-contract.sh" ]'
 check "install: /distill and its scripts" '[ -f "$C/commands/distill.md" ] && [ -x "$(dirname "$IH")/distill-gather.sh" ] && [ -x "$(dirname "$IH")/distill-check.sh" ]'
 for e in PreCompact PostCompact SessionStart; do
@@ -843,6 +843,114 @@ check "/try refuses the boring answer and reports what is real and what is not" 
 # /idea reuses /brief and /define-done instead of copying them, and must stop before it saves or builds.
 check "/idea passes \$ARGUMENTS and reads brief.md and define-done.md fresh" "grep -qF '\$ARGUMENTS' \"$CMDS/idea.md\" && grep -qF 'commands/brief.md' \"$CMDS/idea.md\" && grep -qF 'commands/define-done.md' \"$CMDS/idea.md\" && [ -f \"$CMDS/brief.md\" ] && [ -f \"$CMDS/define-done.md\" ]"
 check "/idea stops for approval and saves the definition only through done-contract.sh" "grep -qF 'Stop here and wait for the answer' \"$CMDS/idea.md\" && grep -qF 'is not approval' \"$CMDS/idea.md\" && grep -qF 'done-contract.sh save' \"$CMDS/idea.md\" && grep -qF 'Never merge, deploy, publish or send' \"$CMDS/idea.md\""
+check "/plan reads the brief and the definition, and stops for approval" "grep -qF 'BRIEF.md' \"$CMDS/plan.md\" && grep -qF 'done-contract.sh path' \"$CMDS/plan.md\" && grep -qF 'Stop and wait' \"$CMDS/plan.md\" && grep -qF 'is not approval' \"$CMDS/plan.md\""
+check "/plan asks for every field on every step, Needs included" "( for w in 'For the AI' 'Why:' 'Needs:' 'Check:' 'Door:' 'Covers:'; do grep -qF \"\$w\" \"$CMDS/plan.md\" || exit 1; done )"
+check "/prepare refuses an unapproved plan and waits for go or start" "grep -qF 'PLAN.md' \"$CMDS/prepare.md\" && grep -qF 'not approved yet' \"$CMDS/prepare.md\" && grep -qF 'Stop and wait' \"$CMDS/prepare.md\" && grep -qF '\`go\` / \`start\`' \"$CMDS/prepare.md\""
+PC="$REPO/scripts/plan-check.sh"; RUN="$REPO/scripts/plan-run.sh"; PF="$REPO/tests/fixtures"; PT=$(mktemp -d)
+pc()   { "$SH" "$PC" "$@" 2>&1; }
+prun() { "$SH" "$RUN" "$@"; }
+mut()  { sed "$1" "$PF/plan-good.md" > "$PT/m.md"; cp "$PF/plan-contract.md" "$PT/"; pc check "$PT/m.md"; }
+# A fresh copy of the swarm fixture, with its brief and definition, in its own folder; $2 is an optional sed edit.
+fresh() { rm -rf "${PT:?}/$1"; mkdir -p "$PT/$1"; cp "$PF/plan-swarm-brief.md" "$PF/plan-swarm-contract.md" "$PT/$1/"; sed "${2:-s/^//}" "$PF/plan-swarm.md" > "$PT/$1/PLAN.md"; echo "$PT/$1/PLAN.md"; }
+cp "$PF/plan-contract.md" "$PT/c2.md"; printf -- '- [ ] C2 · agent · checked · look — the page has a title\n' >> "$PT/c2.md"
+check "plan-check: a complete plan passes, its definition read from the header" "pc check '$PF/plan-good.md' | grep -q '^plan ok'"
+check "plan-check: a criterion no step covers is refused" "pc check '$PF/plan-good.md' '$PT/c2.md' | grep -q 'C2 is covered by no step'"
+check "plan-check: a leaf of size L is refused" "mut 's/^- Size: S/- Size: L/' | grep -q 'Size L is too big'"
+check "plan-check: a one-way door with no approver is refused" "mut 's/^- Door: two-way/- Door: one-way/' | grep -q 'names no approver'"
+check "plan-check: a check that cannot fail (vague word) is refused" "mut 's/expect 1; today: 0/expect it works properly; today: 0/' | grep -q 'cannot fail'"
+check "plan-check: a check with no 'today' is refused" "mut 's/; today: 0//' | grep -q 'what it shows today'"
+check "plan-check: a dependency on a step that does not exist is refused" "mut 's/^- Depends on: none/- Depends on: 9/' | grep -q 'does not exist'"
+check "plan-check: a missing field is named" "mut '/^- Why:/d' | grep -q 'missing \"Why\"'"
+check "plan-check: needs merges and names the steps that use each" "pc needs '$PF/plan-good.md' | grep -q 'index.html.*1'"
+check "plan-check: a model that does not fit the complexity is refused" "mut 's/^- Model: Sonnet 5.5/- Model: Fable 5.2/' | grep -q 'does not fit low complexity'"
+check "plan-check: a step with no Complexity is refused" "mut '/^- Complexity:/d' | grep -q 'missing \"Complexity\"'"
+check "plan-check: steps lists write paths and the model" "pc steps '$PF/plan-good.md' | grep -q 'index.html.sonnet'"
+# The hostile review's bad plan passed the old checker; every hole in it must now be named.
+check "plan-check: the review's bad plan fails with every hole named" "! pc check '$PF/plan-bad.md' >/dev/null && ( for w in 'its own parent' 'Size must be S or M' 'succeeds whatever' 'expects what it shows today' 'empty \"today:\"' 'names no path in backticks' 'status is \"banana\"' 'repeats an earlier one' 'in its last column' '\"## Goal\" is empty' 'no definition given' 'no \"- folder:'; do pc check '$PF/plan-bad.md' | grep -qF -e \"\$w\" || { echo \"  missing: \$w\"; exit 1; }; done )"
+check "plan-check: a criterion covered only by a parent is refused" "pc check '$PF/plan-bad.md' '$PT/c2.md' | grep -q 'C2 is covered only by parent step 1'"
+sed '/^- definition:/d' "$PF/plan-good.md" > "$PT/nd.md"
+check "plan-check: no definition is a defect; --no-contract skips coverage" "pc check '$PT/nd.md' | grep -q 'no definition given' && pc check '$PT/nd.md' --no-contract | grep -q '^plan ok'"
+check "plan-check: a header with no folder is refused" "mut '/^- folder:/d' | grep -qF 'no \"- folder:'"
+awk '{ printf "%s\r\n", $0 }' "$PF/plan-good.md" > "$PT/crlf.md"
+sed 's/^- \([A-Z][A-Za-z ]*\): /- **\1:** /' "$PF/plan-good.md" > "$PT/bold.md"
+sed 's/put the single line Hello/show the label Loading… then put the single line Hello/; s/^- Check: `grep -c Hello/- Check: `grep -c correctly/' "$PF/plan-good.md" > "$PT/fp.md"
+check "plan-check: CRLF, bold field names, an ellipsis and a vague word inside backticks all pass" "pc check '$PT/crlf.md' | grep -q '^plan ok' && pc check '$PT/bold.md' | grep -q '^plan ok' && pc check '$PT/fp.md' | grep -q '^plan ok'"
+check "plan-check: a Covers range is named, not silently dropped" "mut 's/^- Covers: C1/- Covers: C1-C2/' | grep -q 'ranges are not read'"
+check "plan-check: git commit -a in a step is refused" "mut 's/and do not add scripts/and run git commit -a, and do not add scripts/' | grep -qF 'git commit -a'"
+S0="$PF/plan-swarm.md"; cp "$PF"/plan-swarm-*.md "$PT/"
+check "plan-check: the swarm fixture passes against its definition" "pc check '$S0' | grep -q '^plan ok: 8 steps'"
+check "plan-check: two steps writing one file with no dependency are warned about" "pc check '$S0' | grep -q 'WARN: steps 4 and 5 both write'"
+sed 's/after 2.2: 0 failures; //' "$S0" > "$PT/red.md"
+check "plan-check: a check that expects a failure must say when it turns green" "pc check '$PT/red.md' | grep -q '2.1: Check expects a failure'"
+sed 's/^- If it fails: `git revert` this step.s own commit/- If it fails: `git checkout index.html`/' "$S0" > "$PT/undo.md"
+check "plan-check: an undo by git checkout of a file other steps write is refused" "pc check '$PT/undo.md' | grep -q 'also wipes step'"
+awk '/^### 2\. /{p=1} p && /^- Covers: C1$/ && !d {print; print "- Depends on: 1"; d=1; next} {print}' "$S0" > "$PT/pdep.md"
+check "plan-check: a dependency written on a parent applies to its steps" "pc steps '$PT/pdep.md' | awk -F'\t' '\$1==\"2.1\"{f=(\$3==\"1\")} END{exit !f}'"
+check "plan-check: needs merge one file seen from two folders, and name what a step creates" "pc needs '$S0' > '$PT/needs'; [ \"\$(grep -c 'index.html' '$PT/needs')\" = 1 ] && grep -q 'calc.js.*produced by 2.2' '$PT/needs'"
+check "plan-check: models prints the one list of model names" "[ \"\$(pc models | wc -l | tr -d ' ')\" = 3 ]"
+# plan-run: any number of agents may ask at once, and no step is ever handed out twice.
+SP=$(fresh swarm)
+check "plan-run: reads (waves, cost, ready, status, order) never create the run folder" "prun waves '$SP' >/dev/null; prun cost '$SP' >/dev/null; prun ready '$SP' >/dev/null; prun status '$SP' >/dev/null; prun order '$SP' 4 >/dev/null; [ ! -d '$PT/swarm/PLAN.run' ]"
+check "plan-run: waves put a step after its dependencies" "prun waves '$SP' | awk -F'\t' '\$2==\"2.1\"{a=\$1} \$2==\"2.2\"{b=\$1} \$2==\"3\"{c=\$1} END{exit !(a<b && b<c)}'"
+check "plan-run: waves keep two writers of one file apart and name the widest" "prun waves '$SP' | awk -F'\t' '\$2==\"4\"{a=\$1} \$2==\"5\"{b=\$1} END{exit !(a!=b)}' && prun waves '$SP' | grep -qx 'widest: 2'"
+check "plan-run: cost counts steps per model and size, with a total" "prun cost '$SP' | grep -q '^sonnet.4.3.1\$' && prun cost '$SP' | grep -q '^total.7.6.1\$'"
+SM=$(fresh size '/^#### 2\.1/,/^#### 2\.2/ s/^- Size: S/- Size: M/')
+check "plan-run: ready lists in plan order (risk first), whatever the size" "[ \"\$(prun ready '$SP' | cut -f1 | tr '\n' ' ')\" = '1 2.1 ' ] && [ \"\$(prun ready '$SM' | cut -f1 | tr '\n' ' ')\" = '1 2.1 ' ]"
+SD=$(fresh draft 's/^- status: approved/- status: draft/')
+check "plan-run: a draft plan hands out nothing" "! prun next '$SD' a 2>/dev/null && ! prun claim '$SD' 1 a 2>/dev/null && [ ! -d '$PT/draft/PLAN.run' ]"
+check "plan-run: the models filter only offers that model's steps" "[ \"\$(prun ready '$SP' sonnet | cut -f1)\" = 2.1 ]"
+for a in 1 2 3 4 5 6; do prun next "$SP" "agent$a" > "$PT/swarm/n$a" & done; wait
+check "plan-run: six agents asking at once get each step at most once" "[ \"\$(cat '$PT'/swarm/n? | grep -c '^[0-9]')\" = 2 ] && [ -z \"\$(cat '$PT'/swarm/n? | grep '^[0-9]' | sort | uniq -d)\" ]"
+check "plan-run: a claimed step cannot be claimed again" "! prun claim '$SP' 2.1 other 2>/dev/null"
+check "plan-run: claim refuses an unknown id, a parent, a path and an unfinished dependency" "! prun claim '$SP' 99 x 2>/dev/null && ! prun claim '$SP' 2 x 2>/dev/null && ! prun claim '$SP' ../x x 2>/dev/null && ! prun claim '$SP' 6 x 2>/dev/null && [ ! -e '$PT/swarm/x.claim' ]"
+prun done "$SP" 2.1 ok >/dev/null; prun done "$SP" 1 "A1 verified: the probe read back 1" >/dev/null
+check "plan-run: finishing a step releases its dependant" "prun ready '$SP' | cut -f1 | grep -qx 2.2"
+prun claim "$SP" 2.2 a >/dev/null; prun done "$SP" 2.2 ok >/dev/null; prun claim "$SP" 3 a >/dev/null; prun done "$SP" 3 ok >/dev/null
+check "plan-run: two ready steps writing one file are both listed, but only one can be claimed" "[ \"\$(prun ready '$SP' | cut -f1 | tr '\n' ' ')\" = '4 5 ' ] && prun claim '$SP' 4 a >/dev/null && ! prun claim '$SP' 5 b 2>/dev/null && ! prun ready '$SP' | cut -f1 | grep -qx 5"
+prun order "$SP" 4 > "$PT/o4"
+check "plan-run: order carries the folder, the criterion, the assumption, the dependencies' results, Don't touch and the rules" "grep -q '^- project folder: /srv/plan-sandbox' '$PT/o4' && grep -q '^| A1 ' '$PT/o4' && grep -q 'reloading keeps the last tip' '$PT/o4' && grep -q 'step 1: done — A1 verified' '$PT/o4' && grep -q \"^## Don't touch\" '$PT/o4' && grep -q 'Never .git commit -a' '$PT/o4' && grep -q 'Remember the last tip' '$PT/o4'"
+check "plan-run: order tells a step that writes the definition where it is and how to save it" "prun order '$SP' 6 | grep -q '^- definition file: .*plan-swarm-contract.md' && prun order '$SP' 6 | grep -q 'CLAUDE_CODE_SESSION_ID=plan-swarm-contract'"
+check "plan-run: order tells a step to git add a new file before committing it" "grep -q 'git add -- <paths>' '$PT/o4'"
+check "plan-run: a reader that quits early (| head) leaves no error" "[ -z \"\$(prun status '$SP' 2>&1 >/dev/null | head -c 200; prun status '$SP' 2>&1 | head -1 >/dev/null)\" ] && ! (prun status '$SP' 2>&1 | head -1) | grep -qi 'broken pipe'"
+check "plan-run: order carries only its own step, its parents, and the findings its Context names" "! prun order '$SP' 5 | grep -q 'Remember the last tip' && prun order '$SP' 5 | grep -q 'Fit a 360 px' && prun order '$SP' 2.1 | grep -q 'testing it in isolation' && prun order '$SP' 5 | grep -q 'and no CSS' && ! prun order '$SP' 5 | grep -q 'No tests, no'"
+check "plan-run: order of a step that does not exist fails" "! prun order '$SP' 42 >/dev/null 2>&1"
+check "plan-run: release gives a step back" "prun release '$SP' 4 >/dev/null; prun ready '$SP' | cut -f1 | grep -qx 4"
+SL=$(fresh ledger)
+prun claim "$SL" 1 a >/dev/null; prun fail "$SL" 1 "probe returned null" >/dev/null; prun release "$SL" 1 >/dev/null; prun claim "$SL" 1 b >/dev/null; prun done "$SL" 1 ok >/dev/null
+check "plan-run: the ledger has one row per event, with agent, model and attempt" "[ \"\$(awk -F'\t' '\$2==\"1\"' '$PT/ledger/PLAN.run/log.tsv' | wc -l | tr -d ' ')\" = 5 ] && tail -1 '$PT/ledger/PLAN.run/log.tsv' | awk -F'\t' '\$3==\"done\" && \$4==\"b\" && \$5==\"opus\" && \$6==2 {f=1} END{exit !f}'"
+prun claim "$SL" 2.1 a >/dev/null; prun fail "$SL" 2.1 x >/dev/null; prun release "$SL" 2.1 >/dev/null; prun claim "$SL" 2.1 a >/dev/null; prun fail "$SL" 2.1 x >/dev/null
+check "plan-run: a third attempt needs --force" "! prun release '$SL' 2.1 2>/dev/null && prun release '$SL' 2.1 --force >/dev/null"
+check "plan-run: fail needs a claim" "! prun fail '$SL' 77 x 2>/dev/null && ! prun fail '$SL' 6 x 2>/dev/null && [ ! -e '$PT/ledger/PLAN.run/77.fail' ]"
+SB=$(fresh blocked)
+prun claim "$SB" 1 a >/dev/null; prun fail "$SB" 1 "storage refused" >/dev/null
+for i in 2.1 2.2 3 5; do prun claim "$SB" $i a >/dev/null; prun done "$SB" $i ok >/dev/null; done
+check "plan-run: a failed step ends the run with BLOCKED, not an endless WAIT" "prun next '$SB' z | grep -qF 'BLOCKED 4 6 (failed: 1; refuted: -)'"
+check "plan-run: status ends with a summary and the next action" "prun status '$SB' | tail -1 | grep -q 'summary: 4 done · 0 running · 1 failed · 0 refuted · 2 todo · next: BLOCKED'"
+SR=$(fresh refuted)
+prun claim "$SR" 1 a >/dev/null; prun refuted "$SR" 1 "storage returns null" >/dev/null
+for i in 2.1 2.2 3; do prun claim "$SR" $i a >/dev/null; prun done "$SR" $i ok >/dev/null; done
+check "plan-run: a refuted spike keeps its dependants blocked, and their order says so" "! prun ready '$SR' | cut -f1 | grep -qx 4 && prun order '$SR' 4 | grep -q 'step 1: REFUTED'"
+SG=$(fresh gate '/^### 1\. Spike/,/^### 2\./ s/^- Door: two-way/- Door: one-way (approver: the owner)/')
+check "plan-run: a one-way door is held with GATE until approved" "[ \"\$(prun next '$SG' a)\" = 2.1 ] && [ \"\$(prun next '$SG' b)\" = 'GATE 1 the owner' ] && ! prun claim '$SG' 1 b 2>/dev/null && ! prun approve '$SG' 2.2 yes 2>/dev/null && prun approve '$SG' 1 'yes, run the probe' >/dev/null && [ \"\$(prun next '$SG' c)\" = 1 ]"
+SQ=$(fresh port 's/^- Touches: none (read only; nothing in `plan-sandbox\/` changes)/- Touches: `port:8765` (write)/; s/^- Touches: `test\/calc.test.js` (write, new)/- Touches: `test\/calc.test.js` (write, new) · `port:8765` (write)/')
+check "plan-run: a shared port named in Touches keeps two steps apart" "prun claim '$SQ' 1 a >/dev/null && ! prun ready '$SQ' | cut -f1 | grep -qx 2.1"
+SF=$(fresh folder 's/^- Touches: none (read only; nothing in `plan-sandbox\/` changes)/- Touches: `test\/` (write)/')
+check "plan-run: a folder collides with a file inside it" "prun claim '$SF' 1 a >/dev/null && ! prun ready '$SF' | cut -f1 | grep -qx 2.1"
+SC=$(fresh changed)
+prun claim "$SC" 1 a >/dev/null; prun done "$SC" 1 ok >/dev/null; prun claim "$SC" 2.1 a >/dev/null; prun done "$SC" 2.1 ok >/dev/null
+sed -i.bak 's/^### 1\. Spike.*/### 1. A different first step/' "$SC"
+check "plan-run: a changed plan is refused until rebase, which re-opens only the changed step" "prun next '$SC' a >/dev/null 2>&1; [ \$? = 5 ] && prun rebase '$SC' | grep -q 're-opened: 1\$' && prun status '$SC' | grep -q '^2\.1.*done' && prun status '$SC' | grep -q '^1	.*todo'"
+SK=$(fresh lock); mkdir -p "$PT/lock/PLAN.run/.lock"; sh -c 'exit 0' & dead=$!; wait $dead; echo "$dead" > "$PT/lock/PLAN.run/.lock/pid"
+check "plan-run: a lock left by a dead process is taken over at once" "s=\$(date +%s); [ \"\$(prun next '$SK' a)\" = 1 ] && [ \$(( \$(date +%s) - s )) -le 3 ]"
+mkdir -p "$PT/big"; { printf '# Plan — big\n- status: approved\n\n## Goal\n"x"\n\n## Steps\n'; i=1; while [ $i -le 60 ]; do printf '### %d. Step %d\n- Touches: `f%d.js` (write)\n- Depends on: none\n- Size: S\n- Model: Sonnet 5.5 — x\n\n' $i $i $i; i=$((i + 1)); done; } > "$PT/big/PLAN.md"
+for a in $(seq 1 20); do prun next "$PT/big/PLAN.md" "ag$a" > "$PT/big/n$a" 2> "$PT/big/e$a" & done; wait
+check "plan-run: twenty agents asking at once on a 60-step plan all get a step, none twice" "[ \"\$(cat '$PT'/big/n* | grep -c '^[0-9]')\" = 20 ] && [ -z \"\$(cat '$PT'/big/n* | sort | uniq -d)\" ] && ! grep -q 'could not take' '$PT'/big/e*"
+rm -rf "$PT"
+check "/swarm runs a plan with next (never a bare claim), stops at GATE and BLOCKED, and checks writes against Touches" "grep -qF 'bash \$RUN next \"\$PLAN\"' \"$CMDS/swarm.md\" && ! grep -qF 'RUN claim' \"$CMDS/swarm.md\" && grep -qF 'GATE' \"$CMDS/swarm.md\" && grep -qF 'BLOCKED' \"$CMDS/swarm.md\" && grep -qF 'git diff --name-only' \"$CMDS/swarm.md\""
+check "/prepare runs the plan through the dispatcher and reads the definition from the plan" "grep -qF 'plan-run.sh next' \"$CMDS/prepare.md\" && grep -qF 'plan-run.sh cost' \"$CMDS/prepare.md\" && grep -qF -e '- definition:' \"$CMDS/prepare.md\" && grep -qF 'produced by' \"$CMDS/prepare.md\""
+check "/plan archives with cp, writes a folder header, and names shared resources and the model list" "grep -qF 'cp \"\$d/PLAN.md\"' \"$CMDS/plan.md\" && ! grep -qF 'mv \"\$d/PLAN.md\"' \"$CMDS/plan.md\" && grep -qF -e '- folder:' \"$CMDS/plan.md\" && grep -qF 'port:8765' \"$CMDS/plan.md\" && grep -qF 'plan-check.sh models' \"$CMDS/plan.md\" && grep -qF 'refuted' \"$CMDS/plan.md\""
+check "/adventure, /idea, /is-done, /checkpoint and /summary know about the plan" "grep -qF 'plan-run.sh next' \"$CMDS/adventure.md\" && grep -qF '/plan' \"$CMDS/idea.md\" && grep -qF 'PLAN.run' \"$CMDS/is-done.md\" && grep -qF 'plan-run.sh status' \"$CMDS/checkpoint.md\" && grep -qF 'plan-run.sh status' \"$CMDS/summary.md\""
+check "/prepare never prints secret values or does the user's items" "grep -qF 'Never print secret values' \"$CMDS/prepare.md\" && grep -qF 'Never do a \`user\` item' \"$CMDS/prepare.md\""
 # /swarm and /adventure: every row of each mix table must match the swarm formula.
 for mc in swarm adventure; do
   swarm_ok=1; swarm_rows=0

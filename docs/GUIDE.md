@@ -7,7 +7,7 @@ This is the long-form companion to the [README](../README.md): what every skill 
 fourteen situations where they change the outcome, and why they are worth running if you
 operate AI coding agents all day. Install and configuration details stay in the README.
 
-17 commands · 5 hooks · 280 black-box tests · CI on Ubuntu and macOS · needs only bash and jq
+19 commands · 5 hooks · 409 black-box tests · CI on Ubuntu and macOS · needs only bash and jq
 
 ---
 
@@ -38,7 +38,7 @@ by hand, and the skill that takes each one over.
 | Stage | Skills | What happens |
 |---|---|---|
 | **Open** | startup pointer · project picking · decision count | The session is told where the last checkpoint is and how many decisions are in force. In a workspace folder, it settles the project first. |
-| **Agree** | `/idea` · `/brief` · `/define-done` | Task, focus and checkable "done means", confirmed before any code, or defined mid-session in one sentence. |
+| **Agree** | `/idea` · `/brief` · `/define-done` · `/plan` · `/prepare` | Task, focus and checkable "done means", confirmed before any code, or defined mid-session in one sentence. |
 | **Build** | `/swarm` · `/lesson` · `/decision` | Fan out across agents. Corrections become rules. Choices are logged. |
 | **Explore** | `/try` · `/adventure` | Step off the safe path: one bold build, or many at once, each in its own worktree and never merged. |
 | **Freeze** | `/checkpoint` · `/compact-check` | A verified record, then a three-line answer: compact now, and is it safe? |
@@ -132,6 +132,44 @@ art), writes a plan and proposes what done means, then stops.
 
 **What's different:** an idea becomes a researched plan and a checkable finish line in one
 round trip, and you agree both before any code is written.
+
+#### `/plan`, then `/prepare`
+
+After the idea and "done" are agreed, `/plan` writes the work down step by step, and
+`/prepare` gets everything in place before the first step starts.
+
+```
+/plan
+/prepare
+```
+
+- `/plan` reads the real code and runs the project's own checks first, so the plan starts
+  from a measured baseline. It tests the premise, lists what the plan bets on, and puts the
+  riskiest unknown first as a spike. Every step then carries the same fields: exact files
+  (read or write), **needs**, dependencies, what it produces, a binary check that says what it
+  shows today, edge cases, the way back, a one-way or two-way door, the criteria it moves, a
+  size, a complexity and the cheapest model that can do it (Sonnet 5.5, Opus 5.5 or Fable 5.2).
+  A script refuses a plan with a gap, then a cold-reading agent and a hostile reviewer attack
+  it, and it stops for your approval.
+- An approved plan runs with any number of agents: `/swarm 8` takes the plan's steps in
+  plan order (riskiest first), at most eight at a time, each on its own model, never before
+  its dependencies and never two on the same file or shared port. Each agent gets a complete
+  work order (`plan-run.sh order`): the project folder, the criteria its step moves, the
+  assumptions it names, its parent steps, what its dependencies reported, Don't touch and the
+  commit rule. A one-way step waits at `GATE` until you approve it; a failed step or a refuted
+  spike ends the run with `BLOCKED` instead of a silent wait. Every claim, result and retry
+  goes into `PLAN.run/log.tsv`, and a plan changed mid-run is refused until `rebase`
+  re-opens only the steps whose text changed.
+- `/prepare` refuses an unapproved plan. It merges the needs of all steps into one list,
+  checks each against the machine (files, commands, tools, keys by name only), adds the run's
+  own needs (a clean tree, each model, every one-way door's approver), and shows what is
+  yours to provide, what it can prepare, and what waits on others. You change the list; on
+  `go` or `start` it prepares its own items, asks first before downloads, system-wide
+  installs or anything that spends money, then runs the plan one step at a time through the
+  same dispatcher, each step on its own model. `prepare only` stops before it.
+
+**What's different:** nothing starts with a missing key or a check that cannot run. Needs are
+found up front, once, instead of one blocked step at a time.
 
 #### `/define-done [goal]`, `/is-done`, `/done`
 
@@ -593,7 +631,7 @@ over, with files, hooks and checks instead of reminders.
 - **Tuned on real sessions.** The evidence gate was replayed over 408 real turns before it
   shipped. Each false alarm it raised in live use became a regression test.
 - **No dependencies.** bash, jq and git. It runs on macOS's stock bash 3.2 and on Linux,
-  with 280 black-box tests on both in CI. Installing twice changes nothing, and uninstall
+  with 409 black-box tests on both in CI. Installing twice changes nothing, and uninstall
   removes it all.
 
 ## Install
