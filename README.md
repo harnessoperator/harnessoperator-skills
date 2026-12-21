@@ -411,7 +411,7 @@ looks right, or what to use instead. An Agentic Knowledge Router can, because ev
 was described once, for exactly that purpose.
 
 ```
-/router build ~/Claude/psychology-concepts as psychology
+/router build ~/notes/effects as psychology
 /router fewer people should cancel our subscription, without being sleazy
 ```
 
@@ -436,7 +436,9 @@ was described once, for exactly that purpose.
   nobody fixes the router against, reports the number and never fails.
 - **A guess is treated as a guess.** A situation the agent chose outranks the words of
   the need and removes its `never` cards. One the script guessed from a word counts for
-  less than a full word match and only moves its `never` cards down, with a warning.
+  less than a full word match and only warns on its `never` cards. The closest card by
+  words always keeps a place in the shortlist, and `find` says when even that card covers
+  little of the need.
 
 Measured on a 226-item source, on needs it was never fixed against: 12 needs written by
 a reviewer found the right item for 9 when the script guessed the situation and for 11
@@ -744,7 +746,7 @@ checkpoints stay in `~/.claude/checkpoints/`; delete that folder to remove them 
 bash tests/test-checkpoint.sh
 ```
 
-439 black-box tests run the real hook, helper scripts, installer and uninstaller against a temporary
+444 black-box tests run the real hook, helper scripts, installer and uninstaller against a temporary
 `HOME`, so your own `~/.claude` is never touched. They cover hardlinks, retention,
 session-aware pointers, path handling, permissions, installer idempotency and
 uninstall. CI runs them on Ubuntu and macOS, and runs ShellCheck. See
