@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **`/router`: the `Weak match` line shows only when no situation fired.** A need phrased as a situation shares few words with its card by design, so the line appeared on needs the router answered correctly, including the demo router's own examples.
+
 - **`/router`: four fixes from a second independent review.**
   - The closest card by words keeps the last place of the shortlist. Before, one chosen situation with more than five cards, or two situations, filled every place and hid a card the need named outright.
   - A guessed situation no longer moves its `never` cards down: `find` warns on the card and lists them as wrong only if that situation is what the user means. A chosen situation still removes them.
