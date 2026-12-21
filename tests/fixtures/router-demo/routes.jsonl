@@ -1,0 +1,3 @@
+{"id":"stopping","label":"about to stop, hand over or lose context","words":["stop","hand over","handover","compact","context is full","end of day"],"cards":["checkpoint","compact-check","summary"]}
+{"id":"resuming","label":"coming back to work started earlier","words":["resum","pick up","coming back","where were","continue yesterday"],"cards":["summary","checkpoint"]}
+{"id":"repeating","label":"the same thing keeps happening again","words":["again","keeps","repeat","every time","second time"],"cards":["lesson","decision","distill"]}

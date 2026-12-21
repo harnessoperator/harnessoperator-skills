@@ -7,7 +7,7 @@ This is the long-form companion to the [README](../README.md): what every skill 
 fourteen situations where they change the outcome, and why they are worth running if you
 operate AI coding agents all day. Install and configuration details stay in the README.
 
-19 commands · 5 hooks · 414 black-box tests · CI on Ubuntu and macOS · needs only bash and jq
+20 commands · 5 hooks · 433 black-box tests · CI on Ubuntu and macOS · needs only bash and jq
 
 ---
 
@@ -26,6 +26,7 @@ by hand, and the skill that takes each one over.
 | You type the same correction again next week. | `/lesson` | The correction becomes one rule, in your words, filed in one place. |
 | A choice settled three sessions ago comes back as a fresh question. | `/decision` | An append-only log, named at every session start. |
 | You staff subagents by writing a paragraph each time. | `/swarm` | One line, with a fixed model mix and a reviewer. |
+| The knowledge exists (a skill, a rule, a past project) and the agent never finds it, or picks the one that only looks right. | `/router` | Every item is described once on a card; situations say which cards serve which need; the agent reads five cards, not the source. |
 | Instructions that load at every start pile up, contradict each other and go stale. | `/context-audit` | What loads is measured, its faults are proven, and fixes are applied only on your approval. |
 | A hook breaks silently and nobody notices for weeks. | `/doctor` · `/cure` | Every way the setup breaks is checked in one command, and each fix is a tested, backed-up step. |
 | The work is "almost done" for days, and the last steps (merge, deploy, check it live) get lost. | `/define-done` · `/is-done` · `/done` | Done becomes a list of checks with owners. The gap is measured, and "done" is said only when nothing is left. |
@@ -327,6 +328,30 @@ index, hook output, skill listings, MCP instructions.
 
 **What's different:** these files are read at the start of every session. Cleaning them
 up improves every later session, not just one.
+
+#### `/router [need | build <source>]`: Agentic Knowledge Routers
+
+A model knows only what its environment tells it. When the environment holds more
+knowledge than fits in a context (hundreds of skills, a research database, every past
+project), the agent either never looks or picks by a title. Retrieval over chunks helps
+when the answer is a passage. It does not help when the question is "which of these 300
+things is the right one here".
+
+- Each knowledge type gets its own router. Each item gets one card: what it is, when to
+  use it, when it only looks right and what to use instead, and the words people really
+  use to ask for it.
+- A short list of situations joins how people ask to what the items are called. The
+  agent reads the situations, picks by meaning, and gets five cards back.
+- It chooses among the five by their `use when` and `not when` lines, opens only the one
+  it chose, and says so when the source does not hold the answer.
+- `/router build <source>` counts the items, collects real needs first, writes the cards
+  and situations, and proves them: a script check, the needs as evals, a blind agent, and
+  a second agent that guesses what people would type for ten items.
+
+**What's different:** the describing is done once and the routing on every question, so
+the description is treated as the product. `router.sh check` refuses a card whose own
+example asks lead somewhere else. A miss in real use becomes an eval and a card fix,
+never a longer prompt.
 
 #### `/try <idea>`
 

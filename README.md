@@ -4,7 +4,7 @@
 These skills make it remember, agree and prove.</strong></p>
 
 **What this is:** add-ons for [Claude Code](https://docs.claude.com/en/docs/claude-code)
-that fix the ways long agent sessions go wrong. They include 19 slash commands and 5 hooks
+that fix the ways long agent sessions go wrong. They include 20 slash commands and 5 hooks
 that run on their own. You install them with one script. They need only `bash` and `jq`,
 and nothing leaves your machine.
 
@@ -57,6 +57,7 @@ keep the state on disk instead.
 | **`/adventure N`** | A swarm of `/try` agents: the `/swarm` model mix, but every worker is sent into a different unexplored territory to take the big swing there, each in its own worktree, with Fable judging which swings are real. | You type it |
 | **`/try <idea>`** | The big swing: skips the sensible answer, goes to the bottom of the subject and builds the version that makes people stop and look. Always a subagent on the best model at the highest effort, in its own worktree, with an honest "real or not" report. | You type it |
 | **`/context-audit`** | Measures everything loaded before your first message and finds contradictions, duplicates and stale rules. It fixes them only with your OK. | You type it |
+| **`/router`** | Agentic Knowledge Router: gets the agent to the right few items in a knowledge source too big to read (skills, effects, policies, past projects). Each item is described once on a card (what it is, when to use it, when it only looks right); a short list of situations says which cards serve which need. `/router build <source>` makes one and refuses weak cards. | You type it |
 | **`/doctor`** | Checks that every hook, setting and command is installed, wired and working, and names the fix for each problem. | You type it |
 | **`/cure`** | Applies `/doctor`'s fixes. Safe ones run on their own; the rest need your OK. Then it checks again. | You type it |
 | **project picking** | In a folder holding many repos, a new session settles which project it's in before its first edit. | Automatic |
@@ -127,7 +128,7 @@ own entries, and backs up every file it changes first
 
 | Installs | To |
 |---|---|
-| `commands/checkpoint.md`, `commands/summary.md`, `commands/swarm.md`, `commands/context-audit.md`, `commands/compact-check.md`, `commands/lesson.md`, `commands/distill.md`, `commands/try.md`, `commands/adventure.md`, `commands/decision.md`, `commands/idea.md`, `commands/plan.md`, `commands/prepare.md`, `commands/brief.md`, `commands/doctor.md`, `commands/cure.md`, `commands/define-done.md`, `commands/is-done.md`, `commands/done.md` | `~/.claude/commands/` |
+| `commands/checkpoint.md`, `commands/summary.md`, `commands/swarm.md`, `commands/context-audit.md`, `commands/compact-check.md`, `commands/lesson.md`, `commands/distill.md`, `commands/try.md`, `commands/adventure.md`, `commands/decision.md`, `commands/idea.md`, `commands/plan.md`, `commands/prepare.md`, `commands/brief.md`, `commands/doctor.md`, `commands/cure.md`, `commands/define-done.md`, `commands/is-done.md`, `commands/done.md`, `commands/router.md` | `~/.claude/commands/` |
 | `hooks/checkpoint.sh` | `~/.claude/hooks/harnessoperator/checkpoint.sh` |
 | `hooks/evidence-gate.sh` | `~/.claude/hooks/harnessoperator/evidence-gate.sh` |
 | `hooks/brief-guard.sh` | `~/.claude/hooks/harnessoperator/brief-guard.sh` |
@@ -140,6 +141,7 @@ own entries, and backs up every file it changes first
 | `scripts/distill-gather.sh`, `scripts/distill-check.sh` | `~/.claude/hooks/harnessoperator/` (run by `/distill`, not hooks) |
 | `scripts/decision-log.sh`, `scripts/checkpoint-dir.sh` | `~/.claude/hooks/harnessoperator/` (run by `/decision`, `/checkpoint`, `/summary` and `/brief`, not hooks) |
 | `scripts/done-contract.sh` | `~/.claude/hooks/harnessoperator/done-contract.sh` (run by `/define-done`, `/is-done` and `/done`, not a hook) |
+| `scripts/router.sh` | `~/.claude/hooks/harnessoperator/router.sh` (run by `/router`, not a hook). Routers you build live in `~/.claude/routers/`, which the installer never touches |
 | `scripts/doctor.sh`, `scripts/cure.sh` | `~/.claude/hooks/harnessoperator/` (run by `/doctor` and `/cure`, not hooks), plus a `source` file naming the checkout it was installed from |
 | Hook entries: `PreCompact`, `PostCompact`, `SessionStart` (matcher `compact\|startup`), `Stop` (evidence gate, context watch), `PreToolUse` (brief guard, matcher `Edit\|Write\|MultiEdit\|NotebookEdit\|…ctx_patch`; checkpoint guard, matcher `Edit\|Write\|MultiEdit\|Bash\|…ctx_patch\|…ctx_shell\|…__shell`) | merged into `~/.claude/settings.json` |
 | `compact/compact-instructions.md` | appended to `~/.claude/CLAUDE.md` between `harnessoperator` marker comments |
@@ -399,6 +401,38 @@ for another customer or another product, should start from that, not from zero.
 - **Keeps your approvals yours.** Publishing, sending, deploying and spending were approved
   for the first run only; the skill asks again every time.
 - **Learns.** `/distill update <name>` after each run folds the new experience back in.
+
+### `/router`: the right knowledge, without reading all of it
+
+Some knowledge is too big for an agent to read before choosing: hundreds of installed skills, 226
+psychological effects, every policy, every past project. Search over chunks returns text
+that looks like the question; it cannot say when an item is the right one, when it only
+looks right, or what to use instead. An Agentic Knowledge Router can, because every item
+was described once, for exactly that purpose.
+
+```
+/router build ~/Claude/psychology-concepts as psychology
+/router fewer people should cancel our subscription, without being sleazy
+```
+
+- **One router per knowledge type.** A router is a folder: `router.json` (what the source
+  holds, when to consult it), `cards.jsonl`, `routes.jsonl`, `evals.jsonl`.
+- **One card per item.** `what` it is, `use_when`, `not_when` with the card to use
+  `instead`, the `asks` people really type, a `caveat`, and how to `open` the whole item.
+- **Situations bridge the two languages.** People ask in situations ("fewer
+  cancellations") and items answer in subjects ("peak-end rule"). Each situation lists
+  the cards that serve it, best first, and the cards never to use there. There are few
+  enough for the agent to read them all and pick by meaning.
+- **The agent chooses, the script narrows.** `router.sh find` returns five cards in about
+  a fifth of a second, with no model and no network; the agent picks by `use when` and
+  `not when`, opens only what it picked, and says so when nothing fits.
+- **Describing is done once, so it is checked hard.** `router.sh check` refuses a card
+  with a vague or missing line, an ask that sits on two cards, and an ask that does not
+  find its own card once that ask is taken out of it. `router.sh eval` runs the real
+  needs you wrote before the cards. A blind agent and a describer test finish the proof.
+
+Measured on a 226-item source with its 34 written needs: cards alone found the right item
+for 12; the same cards with 43 situations found it for 32.
 
 ### `/decision`: settled once, not argued again
 
@@ -702,7 +736,7 @@ checkpoints stay in `~/.claude/checkpoints/`; delete that folder to remove them 
 bash tests/test-checkpoint.sh
 ```
 
-414 black-box tests run the real hook, helper scripts, installer and uninstaller against a temporary
+433 black-box tests run the real hook, helper scripts, installer and uninstaller against a temporary
 `HOME`, so your own `~/.claude` is never touched. They cover hardlinks, retention,
 session-aware pointers, path handling, permissions, installer idempotency and
 uninstall. CI runs them on Ubuntu and macOS, and runs ShellCheck. See

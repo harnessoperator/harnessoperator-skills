@@ -1,0 +1,10 @@
+{"need":"I am closing the laptop, make sure nothing is lost","must":["checkpoint"],"routes":["stopping"]}
+{"need":"pick up the shop project from last week","must":["summary"]}
+{"need":"is it safe to compact now","must":["compact-check"]}
+{"need":"the agent used tabs again after I told it twice","must":["lesson"]}
+{"need":"it keeps reopening the question of which database we picked","must":["decision"]}
+{"need":"we will build the same thing for a second customer","must":["distill"]}
+{"need":"what is unfinished in every project","must":["summary"]}
+{"need":"context is full, what do I do first","must":[["compact-check","checkpoint"]]}
+{"need":"make this correction stick","must":["lesson"]}
+{"need":"write the state down before I hand over to another session","must":["checkpoint"]}
