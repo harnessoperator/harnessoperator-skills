@@ -138,7 +138,8 @@ PRELUDE='
 # How much a situation counts against a full word match (1.0): chosen by the caller, or
 # guessed from the words of the need. Defaults, not tuned values: on the sets tried, results
 # on unseen needs barely moved across a wide range of both.
-# WEAK: below this share of the need covered by the closest card, find says the match is weak.
+# WEAK: when no situation fired and the closest card covers less than this share of the need,
+# find says the match is weak.
 RC=${HO_ROUTER_RC:-1.5}; RG=${HO_ROUTER_RG:-0.75}; WEAK=${HO_ROUTER_WEAK:-0.34}
 jqs() { jq --arg stop "$STOP" --argjson rc "$RC" --argjson rg "$RG" "$@"; }
 
@@ -220,7 +221,9 @@ find)
         (if ($p.fired|length) > 0 then "Situations: \($p.fired|join(", "))"
          elif ($routes|length) > 0 then "No situation recognised, word overlap only: read router.sh routes \($rname) and run again with --route"
          else empty end),
-        (if ($p.chosen|not) and $all > 0 and ($hit / $all) < $weak then
+        # Only when no situation fired: a need phrased as a situation shares few words with its
+        # card by design, and the situation that fired is the evidence the source holds it.
+        (if ($p.fired|length) == 0 and $all > 0 and ($hit / $all) < $weak then
            "Weak match: the closest card covers \($hit / $all * 100 | floor)% of what the need says. This source may not hold it: if no card below fits by its use when line, say so."
          else empty end),
         ($r[:$top] | to_entries[] | .key as $k | .value.i as $i | $cards[$i] as $c

@@ -1119,7 +1119,7 @@ check "router check: a situation that fires on most asks, and one longer than th
 # A chosen situation must not fill every place: the closest card by words keeps the last one.
 out=$(rt find demo "I keep correcting the same mistake" --route stopping -n 2)
 check "router find --route: the closest card by words keeps the last place of the shortlist" 'grep -q "^1\. checkpoint " <<<"$out" && grep -q "^2\. lesson " <<<"$out"'
-check "router find: says so when the closest card covers little of the need, and not when it covers it" 'rt find demo "fix the null pointer in my python script" | grep -q "^Weak match" && ! rt find demo "save a checkpoint of the work before I stop" | grep -q "^Weak match"'
+check "router find: says the match is weak when no situation fired and the closest card covers little of the need" 'rt find demo "fix the null pointer in my python script" | grep -q "^Weak match" && ! rt find demo "I have to stop for today and want to pick this up tomorrow" | grep -q "^Weak match"'
 check "router find: an unknown option and an unknown situation fail; spaces after the comma in --route are fine" '! rt find demo "x" --rout stopping >/dev/null 2>&1 && ! rt find demo "x" --route nope >/dev/null && rt find demo "x" --route "stopping, resuming" | grep -qF "Situations: stopping, resuming"'
 mkdir -p "$sandbox/routers/rx" "$sandbox/routers/gr"; cp "$RD"/*.json* "$sandbox/routers/rx/"; cp "$RD"/*.json* "$sandbox/routers/gr/"
 echo '{"id":"broken","label":"x","cards":["lesson"],"pattern":"("}' >> "$sandbox/routers/rx/routes.jsonl"
