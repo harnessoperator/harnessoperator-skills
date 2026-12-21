@@ -1107,7 +1107,7 @@ mkdir -p "$sandbox/routers/nv"; cp "$RD/router.json" "$RD/cards.jsonl" "$RD/eval
 jq -c 'if .id=="stopping" then .cards=["checkpoint","compact-check"] | .never=["summary"] else . end' "$RD/routes.jsonl" > "$sandbox/routers/nv/routes.jsonl"
 nvneed="before I stop, a summary of all the work done and what is unfinished"
 out=$(rt find nv "$nvneed")
-check "router find: a guessed situation moves its never card down and says so" 'grep -q "^[0-9]\. summary " <<<"$out" && grep -qF "warning: a guessed situation lists this card under never" <<<"$out"'
+check "router find: a guessed situation keeps its never card and warns on it" 'grep -q "^[0-9]\. summary " <<<"$out" && grep -qF "warning: a guessed situation lists this card under never" <<<"$out"'
 out=$(rt find nv "$nvneed" --route stopping)
 check "router find --route: a chosen situation removes its never card and names it" '! grep -q "^[0-9]\. summary " <<<"$out" && grep -qF "must not be used here" <<<"$out"'
 # The ask test runs the path find uses: a situation that fires on everything and pushes a card out is named.
@@ -1116,6 +1116,16 @@ mkdir -p "$sandbox/routers/wide"; cp "$RD/router.json" "$RD/cards.jsonl" "$RD/ev
 out=$(HO_ROUTER_TOP=1 rt check wide); rc=$?
 check "router check: an ask a guessed situation pushes out of the shortlist fails, naming the situation" '[ $rc -ne 0 ] && grep -qF "lesson: ask \"I keep correcting the same mistake\" finds distill" <<<"$out" && grep -qF "after the situations wide fired on it" <<<"$out"'
 check "router check: a situation that fires on most asks, and one longer than the shortlist, warn" 'grep -qF "route wide: its words fire on 18 of 18 asks" <<<"$out" && grep -qF "route stopping: lists 3 cards, more than the shortlist of 1" <<<"$out"'
+# A chosen situation must not fill every place: the closest card by words keeps the last one.
+out=$(rt find demo "I keep correcting the same mistake" --route stopping -n 2)
+check "router find --route: the closest card by words keeps the last place of the shortlist" 'grep -q "^1\. checkpoint " <<<"$out" && grep -q "^2\. lesson " <<<"$out"'
+check "router find: says so when the closest card covers little of the need, and not when it covers it" 'rt find demo "fix the null pointer in my python script" | grep -q "^Weak match" && ! rt find demo "save a checkpoint of the work before I stop" | grep -q "^Weak match"'
+check "router find: an unknown option and an unknown situation fail; spaces after the comma in --route are fine" '! rt find demo "x" --rout stopping >/dev/null 2>&1 && ! rt find demo "x" --route nope >/dev/null && rt find demo "x" --route "stopping, resuming" | grep -qF "Situations: stopping, resuming"'
+mkdir -p "$sandbox/routers/rx" "$sandbox/routers/gr"; cp "$RD"/*.json* "$sandbox/routers/rx/"; cp "$RD"/*.json* "$sandbox/routers/gr/"
+echo '{"id":"broken","label":"x","cards":["lesson"],"pattern":"("}' >> "$sandbox/routers/rx/routes.jsonl"
+check "router: a pattern that is not a regular expression stops with the situation named" '! rt find rx "anything" >/dev/null 2>&1 && rt check rx 2>&1 | grep -q "not a valid regular expression: broken"'
+echo '{"need":"save the work","must":["checkpoint"],"routes":["nope"]}' >> "$sandbox/routers/gr/evals.jsonl"
+check "router eval: a need that names a situation the router does not have fails" '! rt eval gr >/dev/null && rt eval gr | grep -qF "names situations that do not exist: nope"'
 echo 'not json' >> "$sandbox/routers/bad/cards.jsonl"
 check "router: a line that is not JSON stops it; no router of that name -> rc!=0" '! rt check bad >/dev/null && rt check bad | grep -qF "not one JSON object per line" && ! rt find nope x >/dev/null'
 mkdir -p "$sandbox/rproj/.claude/routers"; cp -R "$RD" "$sandbox/rproj/.claude/routers/local"

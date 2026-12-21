@@ -107,7 +107,10 @@ PRELUDE='
   # A situation the caller chose counts for more than the words; one the script guessed
   # from a word counts for less, because a guess can be wrong and must not bury a card the
   # need plainly names. The same reasoning for never: a chosen route removes its never
-  # cards; a guessed one only moves them down, and find says so.
+  # cards; a guessed one leaves them where they are, and find warns on the card.
+  # The closest card by words always keeps the last place of the shortlist: a situation with
+  # many cards, or two situations, would otherwise fill every place and hide a card the
+  # need names outright.
   # $own replaces the word score of one card: check uses it to take an ask out of its own card.
   def pick($need; $forced; $own):
       (($forced|length) > 0) as $chosen
@@ -126,13 +129,17 @@ PRELUDE='
     | {fired: ($fired|map(.id)), $never, $chosen,
        named: ($lex[:5] | map($cards[.i].id) | map(select(. as $id | $never|index($id)))),
        picks: ($score | to_entries | map({i: (.key|tonumber), s: .value})
-               | map(($cards[.i].id as $id | $never|index($id)) as $nv
-                     | if $nv and $chosen then empty elif $nv then .s *= 0.25 else . end) | sort_by([-.s, .i]))};
+               | map(select(($chosen and ($cards[.i].id as $id | $never|index($id))) | not)) | sort_by([-.s, .i])
+               | ($lex[0] // {s: 0}) as $b
+               | if ($fired|length) > 0 and $top > 1 and $b.s > 0 and any(.[]; .i == $b.i) and (.[:$top] | any(.i == $b.i) | not)
+                 then .[:$top - 1] + map(select(.i == $b.i)) + (.[$top - 1:] | map(select(.i != $b.i))) else . end)};
   def pick($need; $forced): pick($need; $forced; null);
 '
 # How much a situation counts against a full word match (1.0): chosen by the caller, or
-# guessed from the words of the need. Measured on two real routers and held-out needs.
-RC=${HO_ROUTER_RC:-1.5}; RG=${HO_ROUTER_RG:-0.75}
+# guessed from the words of the need. Defaults, not tuned values: on the sets tried, results
+# on unseen needs barely moved across a wide range of both.
+# WEAK: below this share of the need covered by the closest card, find says the match is weak.
+RC=${HO_ROUTER_RC:-1.5}; RG=${HO_ROUTER_RG:-0.75}; WEAK=${HO_ROUTER_WEAK:-0.34}
 jqs() { jq --arg stop "$STOP" --argjson rc "$RC" --argjson rg "$RG" "$@"; }
 
 load() {   # sets dir, name, routes; stops on a file jq cannot parse, naming the line
@@ -146,6 +153,8 @@ load() {   # sets dir, name, routes; stops on a file jq cannot parse, naming the
   if [ -f "$dir/routes.jsonl" ]; then
     routes="$dir/routes.jsonl"
     err=$(jq -c . "$routes" 2>&1 >/dev/null) || die "$routes is not one JSON object per line: $err"
+    err=$(jq -r 'select(.pattern) | . as $r | try ("" | test($r.pattern; "i") | empty) catch ($r.id|tostring)' "$routes" | tr '\n' ' ')
+    [ -z "$err" ] || die "$routes: the pattern of these situations is not a valid regular expression: $err"
   fi
 }
 
@@ -184,18 +193,22 @@ find)
     case "$1" in
       --route) forced=${2:-}; shift ;;
       -n) TOP=${2:-$TOP}; shift ;;
+      --*) die "find does not know the option $1 (it takes --route id,id and -n N)" ;;
       *) need="$need${need:+ }$1" ;;
     esac
     shift
   done
   [ -n "$need$forced" ] || die 'usage: router.sh find <router> "<need>" [--route id,id] [-n N]'
-  jqs -rn --arg need "$need" --arg forced "$forced" --arg rname "$name" --argjson top "$TOP" \
+  out=$(jqs -rn --arg need "$need" --arg forced "$forced" --arg rname "$name" --argjson top "$TOP" --argjson weak "$WEAK" \
       --slurpfile cards "$dir/cards.jsonl" --slurpfile routes "$routes" "$PRELUDE"'
     ($need|qtoks) as $qt
-    | ($forced|split(",")|map(select(length > 0))) as $f
+    | ($forced|split(",")|map(gsub("^\\s+|\\s+$"; ""))|map(select(length > 0))) as $f
     | ($f|map(select(. as $id | $routes|any(.id == $id)|not))) as $ghost
     | pick($need; $f) as $p
     | $p.picks as $r
+    | ranked($qt)[0] as $b
+    | ([$qt[] | ($idf[.] // ((1 + ($N + 0.5) / 0.5) | log))] | add // 0) as $all
+    | ([$qt[] | select(. as $t | $b != null and (($post[$t] // []) | any(.[0] == $b.i))) | $idf[.]] | add // 0) as $hit
     | if ($ghost|length) > 0 then
         "No situation named \($ghost|join(", ")) in \($rname). See: router.sh routes \($rname)"
       elif ($r|length) == 0 then
@@ -207,6 +220,9 @@ find)
         (if ($p.fired|length) > 0 then "Situations: \($p.fired|join(", "))"
          elif ($routes|length) > 0 then "No situation recognised, word overlap only: read router.sh routes \($rname) and run again with --route"
          else empty end),
+        (if ($p.chosen|not) and $all > 0 and ($hit / $all) < $weak then
+           "Weak match: the closest card covers \($hit / $all * 100 | floor)% of what the need says. This source may not hold it: if no card below fits by its use when line, say so."
+         else empty end),
         ($r[:$top] | to_entries[] | .key as $k | .value.i as $i | $cards[$i] as $c
           | "",
             "\($k + 1). \($c.id) — \($c.name)" + (if $c.shelf then "  [\($c.shelf)]" else "" end),
@@ -216,13 +232,18 @@ find)
             (if $c.gives then "   gives: \($c.gives)" else empty end),
             (if $c.caveat then "   caveat: \($c.caveat)" else empty end),
             "   open: \($c.open)",
-            (if ($p.chosen|not) and ($p.never|index($c.id)) then "   warning: a guessed situation lists this card under never. It was moved down, not removed: check the situation before using it" else empty end)),
+            (if ($p.chosen|not) and ($p.never|index($c.id)) then "   warning: a guessed situation lists this card under never. If that situation is what the user means, do not use this card" else empty end)),
         (def nv: map(. as $id | ($cards[$at[$id] // -1] // {}) | $id + (if .caveat then " (\(.caveat))" else "" end)) | join("; ");
-         (if ($p.named|length) > 0 then "", "The need points at a card that must not be used here. Say so, with its caveat: \($p.named|nv)" else empty end),
-         (($p.never - $p.named) | if length > 0 then "", "Also wrong for these situations: \(nv)" else empty end)),
+         (if $p.chosen then
+            (if ($p.named|length) > 0 then "", "The need points at a card that must not be used here. Say so, with its caveat: \($p.named|nv)" else empty end),
+            (($p.never - $p.named) | if length > 0 then "", "Also wrong for these situations: \(nv)" else empty end)
+          elif ($p.never|length) > 0 then "", "Wrong for the guessed situations, if they are what the user means: \($p.never|nv)"
+          else empty end)),
         "",
         "Choose by use when / not when, not by rank. Open only the cards you choose. If none fits, say so."
-      end'
+      end') || die "find could not run on $dir"
+  printf '%s\n' "$out"
+  case "$out" in "No situation named"*) exit 1 ;; esac
   ;;
 
 browse)
@@ -360,10 +381,12 @@ eval)
     # An eval may name routes, to test the table as an agent who picked them would use it.
     | (pick($e.need; ($e.routes // [])).picks[:$top]|map($cards[.i].id)) as $got
     | ([($e.must // [])[], ($e.never // [])[]] | flatten | map(select($known[.]|not))) as $ghost
+    | (($e.routes // []) | map(select(. as $id | $routes | any(.id == $id) | not))) as $noroute
     # A must item that is a list passes when any one of its cards is found.
     | ([($e.must // [])[] | (if type == "array" then . else [.] end) | select(all(.[]; . as $m | $got|index($m)|not)) | join(" or ")]) as $missing
     | ([($e.never // [])[] | select(. as $m | $got|index($m))]) as $wrong
     | if ($ghost|length) > 0 then "FAIL \($e.need) — names cards that do not exist: \($ghost|join(", "))"
+      elif ($noroute|length) > 0 then "FAIL \($e.need) — names situations that do not exist: \($noroute|join(", "))"
       elif ($missing|length) + ($wrong|length) > 0 then
         "FAIL \($e.need)"
         + (if ($missing|length) > 0 then " — missing: \($missing|join("; "))" else "" end)

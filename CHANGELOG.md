@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **`/router`: four fixes from a second independent review.**
+  - The closest card by words keeps the last place of the shortlist. Before, one chosen situation with more than five cards, or two situations, filled every place and hid a card the need named outright.
+  - A guessed situation no longer moves its `never` cards down: `find` warns on the card and lists them as wrong only if that situation is what the user means. A chosen situation still removes them.
+  - `find` prints a `Weak match` line when the closest card covers under a third of the need by word weight (`HO_ROUTER_WEAK`), so an off-topic need is not answered with five confident cards.
+  - Silent errors now fail: a `pattern` that is not a regular expression (every command stops, naming the situation), an unknown option to `find`, an unknown situation in `--route` (exit 1) or in an eval. Spaces after the comma in `--route "a, b"` are accepted.
+  - Existing routers: an eval that relied on a guessed `never` to keep a card out must name its situation with `routes`.
+  - 5 new tests (444 in all).
+
 - **`/router`: scoring and gates reworked after an independent review found that guessed situations buried the right card.**
   - Scoring: the words of the need and the situations are now on one 0..1 scale. A situation puts its cards forward and the words rank them inside it; before, one fired situation outweighed any word match and a situation with more than five cards had a fixed top five. A chosen situation (`--route`) counts for more than the words, a guessed one for less.
   - `never`: a chosen situation removes its never cards; a guessed one moves them down and `find` prints a warning on the card.
