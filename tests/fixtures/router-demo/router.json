@@ -1,0 +1,7 @@
+{
+  "name": "router-demo",
+  "holds": "The six Harness Operator skills that keep work from being lost between sessions, one card each.",
+  "consult_when": ["work, a choice or a correction must survive a compaction or a new session", "you are unsure which of the memory skills fits"],
+  "not_for": ["agreeing or proving a task (/brief, /define-done)", "running subagents (/swarm)"],
+  "source": "commands/*.md in harnessoperator-skills"
+}

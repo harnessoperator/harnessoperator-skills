@@ -278,6 +278,7 @@ check "install: hook installed and executable" '[ -x "$IH" ]'
 check "install: commands installed" '[ -f "$C/commands/checkpoint.md" ] && [ -f "$C/commands/summary.md" ] && [ -f "$C/commands/swarm.md" ] && [ -f "$C/commands/adventure.md" ] && [ -f "$C/commands/context-audit.md" ] && [ -f "$C/commands/compact-check.md" ] && [ -f "$C/commands/lesson.md" ] && [ -f "$C/commands/decision.md" ] && [ -f "$C/commands/brief.md" ] && [ -f "$C/commands/doctor.md" ] && [ -f "$C/commands/cure.md" ] && [ -f "$C/commands/define-done.md" ] && [ -f "$C/commands/is-done.md" ] && [ -f "$C/commands/done.md" ] && [ -f "$C/commands/idea.md" ] && [ -f "$C/commands/plan.md" ] && [ -f "$C/commands/prepare.md" ]'
 check "install: helper scripts beside the hook, executable" '[ -x "$(dirname "$IH")/context-inventory.sh" ] && [ -x "$(dirname "$IH")/compact-check.sh" ] && [ -x "$(dirname "$IH")/lesson-search.sh" ] && [ -x "$(dirname "$IH")/decision-log.sh" ] && [ -x "$(dirname "$IH")/lesson-mine.sh" ] && [ -x "$(dirname "$IH")/done-contract.sh" ]'
 check "install: /distill and its scripts" '[ -f "$C/commands/distill.md" ] && [ -x "$(dirname "$IH")/distill-gather.sh" ] && [ -x "$(dirname "$IH")/distill-check.sh" ]'
+check "install: /router and its script" '[ -f "$C/commands/router.md" ] && [ -x "$(dirname "$IH")/router.sh" ]'
 for e in PreCompact PostCompact SessionStart; do
   check "install x3: exactly one $e entry (idempotent)" '[ "$(count $e)" = 1 ]'
 done
@@ -1062,6 +1063,47 @@ out=$(echo 'not json' | HOME="$sandbox" "$SH" "$CW"; echo "rc=$?")
 check "context-watch: garbage stdin -> rc=0, no output" '[ "$out" = "rc=0" ]'
 out=$(HO_CHECKPOINT_AT=999999999 cw)
 check "context-watch: HO_CHECKPOINT_AT raises the mark" '[ -z "$out" ]'
+
+# --- router.sh (/router: Agentic Knowledge Routers) ----------------------------
+# The demo router is a real one (six of this repo's own skills), so it must pass its own
+# check and evals; the broken copy below proves each refusal fires.
+RT="$REPO/scripts/router.sh"; RD="$REPO/tests/fixtures/router-demo"
+rt() { ( cd "${rtcwd:-$sandbox}" && HOME="$sandbox" HO_ROUTERS_DIR="$sandbox/routers" "$SH" "$RT" "$@" 2>&1 ); }
+check "router.sh: executable, bash -n" '[ -x "$RT" ] && bash -n "$RT"'
+mkdir -p "$sandbox/routers"; cp -R "$RD" "$sandbox/routers/demo"
+out=$(rt list)
+check "router list: the router, what it holds, when to consult it, what it is not for" 'grep -qF "demo (6 cards): The six" <<<"$out" && grep -qF "consult when:" <<<"$out" && grep -qF "not for:" <<<"$out"'
+out=$(rt check demo); rc=$?
+check "router check: the demo router has no FAIL and no WARN" '[ $rc -eq 0 ] && grep -qF "6 cards, 0 FAIL, 0 WARN" <<<"$out"'
+out=$(rt eval demo); rc=$?
+check "router eval: every need finds its card" '[ $rc -eq 0 ] && grep -qF "10/10 pass" <<<"$out"'
+out=$(rt find demo "it keeps reopening the question of which database we picked")
+check "router find: a recognised situation votes; the card shows use when, not when and its instead" 'grep -qF "Situations: repeating" <<<"$out" && grep -q "^1\. decision" <<<"$out" && grep -qF "(instead: lesson)" <<<"$out" && grep -qF "open: commands/decision.md" <<<"$out"'
+out=$(rt find demo "anything" --route resuming -n 1)
+check "router find --route: the chosen situation decides; -n limits the shortlist" 'grep -q "^1\. summary" <<<"$out" && ! grep -q "^2\. " <<<"$out"'
+out=$(rt find demo "x" --route nope)
+check "router find --route: an unknown situation is named, not ignored" 'grep -qF "No situation named nope" <<<"$out"'
+out=$(rt find demo "quantum zebra")
+check "router find: nothing fits -> says so and forces no card" 'grep -qF "do not force a card" <<<"$out" && ! grep -q "^1\. " <<<"$out"'
+out=$(rt routes demo)
+check "router routes: one line per situation, then how to use them" 'grep -q "^stopping	about to stop" <<<"$out" && grep -qF -- "--route id,id" <<<"$out"'
+check "router browse: shelves, then one shelf's cards" 'rt browse demo | grep -qF "rules (3)" && rt browse demo state | grep -q "^summary — " && ! rt browse demo state | grep -q "^lesson"'
+check "router show: one whole card; an unknown id -> rc!=0" 'rt show demo lesson | grep -qF "\"id\": \"lesson\"" && ! rt show demo nope >/dev/null'
+mkdir -p "$sandbox/routers/bad"; cp "$RD/router.json" "$sandbox/routers/bad/"
+jq -c 'if .id=="lesson" then .what="Helps with various things." elif .id=="decision" then .not_when=[{when:"x",instead:"nope"}] elif .id=="distill" then .asks[0]="should I compact now" elif .id=="summary" then .asks[0]="zzz qqq vvv" else . end' "$RD/cards.jsonl" > "$sandbox/routers/bad/cards.jsonl"
+jq -c 'if .id=="stopping" then .cards += ["ghost"] else . end' "$RD/routes.jsonl" > "$sandbox/routers/bad/routes.jsonl"
+echo '{"need":"is it safe to compact now","must":["lesson"],"never":["compact-check"]}' > "$sandbox/routers/bad/evals.jsonl"
+out=$(rt check bad); rc=$?
+check "router check: a short, vague what and a dead instead each fail or warn" '[ $rc -ne 0 ] && grep -qF "lesson: what is 26 characters" <<<"$out" && grep -qF "vague words (helps with, things, various)" <<<"$out" && grep -qF "points to \"nope\"" <<<"$out"'
+check "router check: an ask on two cards, and an ask its own card cannot answer, fail" 'grep -qF "ask \"should i compact now\" is on 2 cards" <<<"$out" && grep -qF "summary: ask \"zzz qqq vvv\" shares no word with the rest of its card" <<<"$out"'
+check "router check: a situation naming a missing card fails; too few evals warn" 'grep -qF "route stopping: names cards that do not exist: ghost" <<<"$out" && grep -qF "WARN 1 evals" <<<"$out"'
+out=$(rt eval bad); rc=$?
+check "router eval: a missing must and a shown never fail, with what came back" '[ $rc -ne 0 ] && grep -qF "missing: lesson" <<<"$out" && grep -qF "must never show: compact-check" <<<"$out" && grep -qF "0/1 pass" <<<"$out"'
+echo 'not json' >> "$sandbox/routers/bad/cards.jsonl"
+check "router: a line that is not JSON stops it; no router of that name -> rc!=0" '! rt check bad >/dev/null && rt check bad | grep -qF "not one JSON object per line" && ! rt find nope x >/dev/null'
+mkdir -p "$sandbox/rproj/.claude/routers"; cp -R "$RD" "$sandbox/rproj/.claude/routers/local"
+check "router list: a project's own routers are found beside the user's" 'rtcwd="$sandbox/rproj" rt list | grep -qF "local (6 cards)" && ! rt list | grep -qF "local (6 cards)"'
+check "/router runs the installed script, chooses by use when, and never forces a card" "grep -qF 'hooks/harnessoperator/router.sh' \"$CMDS/router.md\" && grep -qF 'never by rank' \"$CMDS/router.md\" && grep -qF 'A forced card is worse than no card' \"$CMDS/router.md\" && grep -qF 'fix the card or the situation, not the expectation' \"$CMDS/router.md\""
 
 echo; echo "passed $pass, failed $fail"
 [ $fail -eq 0 ]
