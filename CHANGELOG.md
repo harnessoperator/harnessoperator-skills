@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **`/router`: scoring and gates reworked after an independent review found that guessed situations buried the right card.**
+  - Scoring: the words of the need and the situations are now on one 0..1 scale. A situation puts its cards forward and the words rank them inside it; before, one fired situation outweighed any word match and a situation with more than five cards had a fixed top five. A chosen situation (`--route`) counts for more than the words, a guessed one for less.
+  - `never`: a chosen situation removes its never cards; a guessed one moves them down and `find` prints a warning on the card.
+  - `check`: the ask test runs through the same path as `find`, and names the situation that pushed a card out. New warnings: a situation whose words fire on a large share of all asks, a situation with more cards than the shortlist, no eval that names `routes`, no `holdout.jsonl`.
+  - New `router.sh eval <name> --holdout`: runs `holdout.jsonl`, reports the number, never fails. The demo router ships one (5 of 6, left as it is).
+  - Existing routers: `check` and `eval` results change. Routers tuned to the old order will show failures; fix the situations, or add `routes` to the evals that are meant to test a chosen situation.
+  - 6 new tests (439 in all).
+
 - **`/swarm N` is enforced by the dispatcher, and step agents leave the tree clean** (found by a live `/swarm 4` run of a 10-step plan: 51 of 51 tests, every step on its own model, no `index.lock` collision).
   - `plan-run.sh next <PLAN.md> <agent> [models] --max N` prints `FULL <running>/<N>` instead of a step when N are already running; before, the limit lived only in the coordinator's counting, and a probe call claimed a fifth step. Without `--max` nothing changes.
   - `order` now tells the agent to leave nothing untracked in the project folder (a step agent had left an empty `err.txt`, which would have failed a clean-tree check).

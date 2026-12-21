@@ -30,11 +30,14 @@
 #   router.sh show <router> <id>          one whole card
 #   router.sh check <router>              refuse weak cards and routes (exit 1 on any FAIL)
 #   router.sh eval <router>               run evals.jsonl (exit 1 on any FAIL)
+#   router.sh eval <router> --holdout     run holdout.jsonl: needs never fixed against, so
+#                                         the honest number; reports only, never fails
 # <router> is a name or a path to the folder. Same input, same output: no model, no network.
 # Needs bash and jq. Tests: bash tests/test-checkpoint.sh
 
 # The shortlist an agent reads. `find`, `eval` and the ask test in `check` all use this one
-# number, so a card that passes `check` is a card `find` really shows.
+# number and the same scoring (pick), so an ask that passes `check` is one `find` shows
+# its card for when no situation is chosen.
 TOP=${HO_ROUTER_TOP:-5}
 ROOT=${HO_ROUTERS_DIR:-$HOME/.claude/routers}
 
@@ -96,25 +99,41 @@ PRELUDE='
   # "cancellation"). pattern is the escape hatch: a regular expression used as it is.
   def fires($need): (.pattern // ((.words // []) | map(rx) | join("|"))) as $p
       | ($p|length) > 0 and ($need | test("(^|[^a-z0-9])(" + $p + ")"; "i"));
-  # Every route that fires, or that the caller chose, votes for its cards in the order it
-  # lists them, so a card serving both the goal and the medium rises. Word overlap with the
-  # cards then breaks ties, and is all there is when no route fires. A card that a chosen
-  # route lists under never is taken out, whatever else voted for it.
-  def pick($need; $forced):
-      ($routes | map(select(.id as $id | if ($forced|length) > 0 then ($forced|index($id)) else fires($need) end))) as $fired
+  # The score of a card is two parts on the same 0..1 scale, so neither can drown the other:
+  # - words: how well the need matches the card, as a share of the best match;
+  # - situation: the routes that fired, or that the caller chose, each put their cards
+  #   forward. Being listed is most of it (the last card of a route still gets half of what
+  #   the first gets), so the words of the need rank the cards inside a situation.
+  # A situation the caller chose counts for more than the words; one the script guessed
+  # from a word counts for less, because a guess can be wrong and must not bury a card the
+  # need plainly names. The same reasoning for never: a chosen route removes its never
+  # cards; a guessed one only moves them down, and find says so.
+  # $own replaces the word score of one card: check uses it to take an ask out of its own card.
+  def pick($need; $forced; $own):
+      (($forced|length) > 0) as $chosen
+    | ($routes | map(select(.id as $id | if $chosen then ($forced|index($id)) else fires($need) end))) as $fired
     | ($fired | map((.never // [])[]) | unique) as $never
-    | ranked($need|qtoks) as $lex
+    | (ranked($need|qtoks) | if $own then (map(select(.i != $own.i)) + (if $own.s > 0 then [$own] else [] end) | sort_by([-.s, .i])) else . end) as $lex
     | (($lex[0].s // 0) | if . > 0 then . else 1 end) as $max
-    | (reduce $lex[] as $l ({}; .[$l.i|tostring] = 2 * $l.s / $max)) as $base
-    | (reduce ($fired[] | (.weight // 1) as $w | (.cards // []) | to_entries[] | select($at[.value] != null)
-              | [($at[.value]|tostring), $w * ([12 - .key, 1]|max)]) as [$i, $v] ($base; .[$i] += $v)) as $score
+    | (reduce $lex[] as $l ({}; .[$l.i|tostring] = $l.s / $max)) as $base
+    | (reduce ($fired[] | (.weight // 1) as $w | (.cards // []) as $c | ($c|length) as $len | $c | to_entries[] | select($at[.value] != null)
+              | [($at[.value]|tostring), $w * (1 - 0.5 * .key / $len)]) as [$i, $v] ({}; .[$i] += $v)) as $vote
+    | ([$vote[]] | max // 1) as $vmax
+    | (if $chosen then $rc else $rg end) as $R
+    | (reduce ($vote|to_entries[]) as $e ($base; .[$e.key] += $R * $e.value / $vmax)) as $score
     # A never card the need itself points at (it is among the closest by words) is what the
     # person is asking about, so it is reported apart: the answer is "do not use it, and why".
-    | {fired: ($fired|map(.id)), $never,
+    | {fired: ($fired|map(.id)), $never, $chosen,
        named: ($lex[:5] | map($cards[.i].id) | map(select(. as $id | $never|index($id)))),
        picks: ($score | to_entries | map({i: (.key|tonumber), s: .value})
-               | map(select($cards[.i].id as $id | $never|index($id)|not)) | sort_by([-.s, .i]))};
+               | map(($cards[.i].id as $id | $never|index($id)) as $nv
+                     | if $nv and $chosen then empty elif $nv then .s *= 0.25 else . end) | sort_by([-.s, .i]))};
+  def pick($need; $forced): pick($need; $forced; null);
 '
+# How much a situation counts against a full word match (1.0): chosen by the caller, or
+# guessed from the words of the need. Measured on two real routers and held-out needs.
+RC=${HO_ROUTER_RC:-1.5}; RG=${HO_ROUTER_RG:-0.75}
+jqs() { jq --arg stop "$STOP" --argjson rc "$RC" --argjson rg "$RG" "$@"; }
 
 load() {   # sets dir, name, routes; stops on a file jq cannot parse, naming the line
   dir=$(resolve "$1") || exit 1
@@ -170,7 +189,7 @@ find)
     shift
   done
   [ -n "$need$forced" ] || die 'usage: router.sh find <router> "<need>" [--route id,id] [-n N]'
-  jq -rn --arg stop "$STOP" --arg need "$need" --arg forced "$forced" --arg rname "$name" --argjson top "$TOP" \
+  jqs -rn --arg need "$need" --arg forced "$forced" --arg rname "$name" --argjson top "$TOP" \
       --slurpfile cards "$dir/cards.jsonl" --slurpfile routes "$routes" "$PRELUDE"'
     ($need|qtoks) as $qt
     | ($forced|split(",")|map(select(length > 0))) as $f
@@ -196,7 +215,8 @@ find)
             "   not when: \($c.not_when // [] | map(nw) | join("; "))",
             (if $c.gives then "   gives: \($c.gives)" else empty end),
             (if $c.caveat then "   caveat: \($c.caveat)" else empty end),
-            "   open: \($c.open)"),
+            "   open: \($c.open)",
+            (if ($p.chosen|not) and ($p.never|index($c.id)) then "   warning: a guessed situation lists this card under never. It was moved down, not removed: check the situation before using it" else empty end)),
         (def nv: map(. as $id | ($cards[$at[$id] // -1] // {}) | $id + (if .caveat then " (\(.caveat))" else "" end)) | join("; ");
          (if ($p.named|length) > 0 then "", "The need points at a card that must not be used here. Say so, with its caveat: \($p.named|nv)" else empty end),
          (($p.never - $p.named) | if length > 0 then "", "Also wrong for these situations: \(nv)" else empty end)),
@@ -224,8 +244,10 @@ show)
 check)
   load "$1"
   { [ -f "$dir/router.json" ] && jq -e . "$dir/router.json" >/dev/null 2>&1; } || { echo "FAIL router.json is missing or not JSON: it must say what the source holds and when to consult it"; echo "check $name: 1 FAIL"; exit 1; }
-  nevals=0; [ -f "$dir/evals.jsonl" ] && nevals=$(grep -c . "$dir/evals.jsonl")
-  out=$(jq -rn --arg stop "$STOP" --argjson top "$TOP" --argjson nevals "$nevals" --slurpfile router "$dir/router.json" \
+  nevals=0; nrouted=0; nhold=0
+  [ -f "$dir/evals.jsonl" ] && nevals=$(grep -c . "$dir/evals.jsonl") && nrouted=$(jq -c 'select((.routes // [])|length > 0)' "$dir/evals.jsonl" 2>/dev/null | grep -c .)
+  [ -f "$dir/holdout.jsonl" ] && nhold=$(grep -c . "$dir/holdout.jsonl")
+  out=$(jqs -rn --argjson top "$TOP" --argjson nevals "$nevals" --argjson nrouted "$nrouted" --argjson nhold "$nhold" --arg rname "$name" --slurpfile router "$dir/router.json" \
       --slurpfile cards "$dir/cards.jsonl" --slurpfile routes "$routes" "$PRELUDE"'
     # Words that describe nothing: a card using them can be about anything.
     def vague: "\\b(various|etc|and more|and so on|helps? with|useful|stuff|things|comprehensive|powerful|versatile|general[- ]purpose|many (tasks|uses))\\b";
@@ -258,16 +280,30 @@ check)
 
       # The test of a description: each ask must find its own card in the shortlist, with that
       # ask itself taken out of the card, so the card is found by the rest of what it says.
+      # It runs through pick, the same path find uses with no --route, so a situation whose
+      # words fire on the ask and push the card out fails here too, and is named.
       ($cards|to_entries[] | .key as $i | .value as $c | ($c.asks // []) | to_entries[] | .key as $k | (.value|tostring) as $ask
         | ($ask|qtoks) as $qt
         | ($c|bag($k)) as $b
         | (reduce $qt[] as $t (0; . + ($b[$t] // 0) * ($idf[$t] // 0))) as $own
-        | (ranked($qt)|map(select(.i != $i and .s > $own))) as $above
         | if $own == 0 then
             "FAIL \($c.id): ask \"\($ask)\" shares no word with the rest of its card: the card does not yet speak the language of the person asking"
-          elif ($above|length) >= $top then
-            "FAIL \($c.id): ask \"\($ask)\" finds \($above[:3]|map($cards[.i].id)|join(", ")) first (own place \(($above|length) + 1)): say what sets this card apart, or the ask belongs to the other card"
-          else empty end),
+          else
+            pick($ask; []; {i: $i, s: $own}) as $p
+            | ($p.picks | map(.i) | index($i)) as $place
+            | if $place < $top then empty
+              else "FAIL \($c.id): ask \"\($ask)\" finds \($p.picks[:3]|map($cards[.i].id)|join(", ")) first (own place \($place + 1))"
+                 + (if ($p.fired|length) > 0 then ", after the situations \($p.fired|join(", ")) fired on it: list this card there or narrow their words; or" else ":" end)
+                 + " say what sets this card apart, or the ask belongs to the other card"
+              end
+          end),
+
+      # A situation whose words fire on a large share of everything people ask is a guess that
+      # is wrong most of the time. With few routes a large share is normal, hence the 3/routes.
+      ([$cards[] | (.asks // [])[] | tostring]) as $asks
+      | ($routes[] | select(.id|str) | . as $r | ([$asks[] | select(. as $a | $r | fires($a))] | length) as $n
+          | select(($asks|length) >= 10 and ($n / ($asks|length)) > ([0.15, 3 / ($routes|length)]|max))
+          | "WARN route \($r.id): its words fire on \($n) of \($asks|length) asks: use phrases only this situation would contain, or drop the words so only --route uses it"),
 
       # shortcut: every pair is compared, so this is skipped above 600 cards; split the source into routers first.
       (if $N <= 600 then
@@ -282,6 +318,7 @@ check)
         | (if ($r.id|str|not) then "FAIL \($L): no id" else empty end),
           (if ($r.label|str|not) then "FAIL \($L): no label (the situation, in the words of the person asking)" else empty end),
           (if (($r.cards // [])|length) < 1 then "FAIL \($L): lists no cards" else empty end),
+          (if (($r.cards // [])|length) > $top then "WARN \($L): lists \($r.cards|length) cards, more than the shortlist of \($top): a need that shares no word with them sees only the first \($top); split the situation" else empty end),
           (if (($r.words // [])|length) < 1 and ($r.pattern|str|not) then "WARN \($L): no words, so find only uses it when --route names it" else empty end),
           ([($r.cards // [])[], ($r.never // [])[]] | map(select($known[.]|not)) | select(length > 0)
             | "FAIL \($L): names cards that do not exist: \(join(", "))"),
@@ -296,7 +333,11 @@ check)
       (if ($routes|length) > 80 then "WARN \($routes|length) situations: more than an agent reads in one look; merge them or split the router" else empty end),
 
       (if $N > 150 and ($cards|all(.shelf|not)) then "WARN \($N) cards and no shelf: give each card a shelf so an agent can browse when find is weak" else empty end),
-      (if $nevals < 10 then "WARN \($nevals) evals: write at least 10 real needs in evals.jsonl before trusting this router" else empty end)
+      (if $nevals < 10 then "WARN \($nevals) evals: write at least 10 real needs in evals.jsonl before trusting this router" else empty end),
+      # An agent picks the situation and passes --route; an eval without routes only tests the guess.
+      (if ($routes|length) > 0 and $nevals > 0 and $nrouted == 0 then "WARN no eval names routes: the way an agent uses this router (--route) is untested; add \"routes\": [\"id\"] to some evals" else empty end),
+      # Evals get fixed against until they pass, so their pass rate says little about new needs.
+      (if $nhold == 0 then "WARN no holdout.jsonl: needs you never fix the router against are the only honest measure (router.sh eval \($rname) --holdout)" else empty end)
   ') || die "check could not run on $dir"
   [ -n "$out" ] && echo "$out"
   f=$(printf '%s\n' "$out" | grep -c '^FAIL'); w=$(printf '%s\n' "$out" | grep -c '^WARN')
@@ -306,10 +347,14 @@ check)
 
 eval)
   load "$1"
-  [ -s "$dir/evals.jsonl" ] || die "$dir/evals.jsonl is missing: one line per need, {\"need\": \"...\", \"must\": [\"id\"], \"never\": [\"id\"]}"
-  jq -c . "$dir/evals.jsonl" >/dev/null 2>&1 || die "$dir/evals.jsonl is not one JSON object per line"
-  out=$(jq -rn --arg stop "$STOP" --argjson top "$TOP" --slurpfile cards "$dir/cards.jsonl" --slurpfile routes "$routes" \
-      --slurpfile evals "$dir/evals.jsonl" "$PRELUDE"'
+  # --holdout runs holdout.jsonl: the same format, but needs nobody fixes the router against.
+  # It is a measurement, not a gate, so it never fails the command: a gate invites fixing
+  # the router until it passes, and then the number means what the evals number means.
+  set=evals; [ "${2:-}" = --holdout ] && set=holdout
+  [ -s "$dir/$set.jsonl" ] || die "$dir/$set.jsonl is missing: one line per need, {\"need\": \"...\", \"must\": [\"id\"], \"never\": [\"id\"]}"
+  jq -c . "$dir/$set.jsonl" >/dev/null 2>&1 || die "$dir/$set.jsonl is not one JSON object per line"
+  out=$(jqs -rn --argjson top "$TOP" --slurpfile cards "$dir/cards.jsonl" --slurpfile routes "$routes" \
+      --slurpfile evals "$dir/$set.jsonl" "$PRELUDE"'
     ($cards|map({key:(.id|tostring),value:1})|from_entries) as $known
     | $evals[] | . as $e
     # An eval may name routes, to test the table as an agent who picked them would use it.
@@ -327,6 +372,10 @@ eval)
       else "PASS \($e.need)" end') || die "eval could not run on $dir"
   echo "$out"
   p=$(printf '%s\n' "$out" | grep -c '^PASS'); f=$(printf '%s\n' "$out" | grep -c '^FAIL')
+  if [ $set = holdout ]; then
+    echo "holdout $name: $p/$((p + f)) pass (top $TOP). Do not fix the router against these needs; once you do, replace them."
+    exit 0
+  fi
   echo "eval $name: $p/$((p + f)) pass (top $TOP)"
   [ "$f" = 0 ]
   ;;

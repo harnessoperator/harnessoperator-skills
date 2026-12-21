@@ -1099,6 +1099,23 @@ check "router check: an ask on two cards, and an ask its own card cannot answer,
 check "router check: a situation naming a missing card fails; too few evals warn" 'grep -qF "route stopping: names cards that do not exist: ghost" <<<"$out" && grep -qF "WARN 1 evals" <<<"$out"'
 out=$(rt eval bad); rc=$?
 check "router eval: a missing must and a shown never fail, with what came back" '[ $rc -ne 0 ] && grep -qF "missing: lesson" <<<"$out" && grep -qF "must never show: compact-check" <<<"$out" && grep -qF "0/1 pass" <<<"$out"'
+check "router check: no holdout and no eval that names routes each warn" 'rt check bad | grep -qF "WARN no holdout.jsonl" && rt check bad | grep -qF "WARN no eval names routes"'
+out=$(rt eval demo --holdout); rc=$?
+check "router eval --holdout: reports the number, says not to fix against it, never fails; no file -> rc!=0" '[ $rc -eq 0 ] && grep -q "^holdout demo: [0-9]*/6 pass" <<<"$out" && grep -qF "Do not fix the router against these needs" <<<"$out" && ! rt eval bad --holdout >/dev/null'
+# A guessed situation can be wrong, so its never list only moves a card down; a chosen one removes it.
+mkdir -p "$sandbox/routers/nv"; cp "$RD/router.json" "$RD/cards.jsonl" "$RD/evals.jsonl" "$sandbox/routers/nv/"
+jq -c 'if .id=="stopping" then .cards=["checkpoint","compact-check"] | .never=["summary"] else . end' "$RD/routes.jsonl" > "$sandbox/routers/nv/routes.jsonl"
+nvneed="before I stop, a summary of all the work done and what is unfinished"
+out=$(rt find nv "$nvneed")
+check "router find: a guessed situation moves its never card down and says so" 'grep -q "^[0-9]\. summary " <<<"$out" && grep -qF "warning: a guessed situation lists this card under never" <<<"$out"'
+out=$(rt find nv "$nvneed" --route stopping)
+check "router find --route: a chosen situation removes its never card and names it" '! grep -q "^[0-9]\. summary " <<<"$out" && grep -qF "must not be used here" <<<"$out"'
+# The ask test runs the path find uses: a situation that fires on everything and pushes a card out is named.
+mkdir -p "$sandbox/routers/wide"; cp "$RD/router.json" "$RD/cards.jsonl" "$RD/evals.jsonl" "$sandbox/routers/wide/"
+{ cat "$RD/routes.jsonl"; jq -nc 'range(0;17) | {id:"r\(.)",label:"filler",cards:["lesson"],words:["zzzz\(.)"]}'; echo '{"id":"wide","label":"fires on everything","cards":["distill"],"pattern":"[a-z]","weight":3}'; } > "$sandbox/routers/wide/routes.jsonl"
+out=$(HO_ROUTER_TOP=1 rt check wide); rc=$?
+check "router check: an ask a guessed situation pushes out of the shortlist fails, naming the situation" '[ $rc -ne 0 ] && grep -qF "lesson: ask \"I keep correcting the same mistake\" finds distill" <<<"$out" && grep -qF "after the situations wide fired on it" <<<"$out"'
+check "router check: a situation that fires on most asks, and one longer than the shortlist, warn" 'grep -qF "route wide: its words fire on 18 of 18 asks" <<<"$out" && grep -qF "route stopping: lists 3 cards, more than the shortlist of 1" <<<"$out"'
 echo 'not json' >> "$sandbox/routers/bad/cards.jsonl"
 check "router: a line that is not JSON stops it; no router of that name -> rc!=0" '! rt check bad >/dev/null && rt check bad | grep -qF "not one JSON object per line" && ! rt find nope x >/dev/null'
 mkdir -p "$sandbox/rproj/.claude/routers"; cp -R "$RD" "$sandbox/rproj/.claude/routers/local"

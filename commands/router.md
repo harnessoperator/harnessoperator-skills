@@ -16,10 +16,10 @@ All commands below are `bash ~/.claude/hooks/harnessoperator/router.sh <command>
 1. **Pick the source.** `router.sh list` prints every router: what it holds, when to consult it, what it is not for. One knowledge type has one router. If the need spans two, route it in each. If no router holds it, say so and answer the ordinary way.
 2. **Pick the situation.** `router.sh routes <name>` prints the situations, one line each. Choose the one to three that match what the user is trying to achieve, by meaning, not by shared words.
 3. **Get the shortlist.** `router.sh find <name> "<the need, with the medium and the goal>" --route <id,id>`. Without `--route` it guesses the situations from the words, and says so when it recognised none: go back to step 2 then.
-4. **Choose by `use when` and `not when`, never by rank.** Rank is word overlap and table order; the choice is yours. A `not when` line that matches the need sends you to its `instead` card. The lines under the shortlist name cards that look right for this situation and are wrong: never use them. When the need itself points at one, that card is the answer: tell the user not to rely on it, with its caveat.
+4. **Choose by `use when` and `not when`, never by rank.** Rank is how well the words of the need match a card, plus the situations it is listed in; the choice is yours. A `not when` line that matches the need sends you to its `instead` card. The lines under the shortlist name cards that look right for this situation and are wrong: never use them. A situation you chose with `--route` removes them from the shortlist; one the script guessed only moves them down, with a warning on the card, because a guess can be wrong. When the need itself points at one, that card is the answer: tell the user not to rely on it, with its caveat.
 5. **Open only what you chose,** with the card's `open` line. Do not open a card to see whether it fits: the card must tell you, and when it does not, that is a card to fix (step 7).
 6. **Say what you used:** the router, the cards, and one line on why each fits. If nothing fits, say the source does not hold it. A forced card is worse than no card.
-7. **A miss is a defect in the router, not in the question.** When the right item existed and the shortlist did not show it, or showed it under a wrong description, add the need to `evals.jsonl` and fix the card or the situation before moving on (`/router check <name>`).
+7. **A miss is a defect in the router, not in the question.** When the right item existed and the shortlist did not show it, or showed it under a wrong description, add the need to `evals.jsonl` and fix the card or the situation before moving on (`/router check <name>`). Never add it to `holdout.jsonl`, and never fix the router against a need that is in it.
 
 ## `/router build <source> [as <name>]`
 
@@ -35,7 +35,9 @@ Write `evals.jsonl` now, at least ten lines and at best thirty: real needs in th
 {"need": "fewer people should cancel, without being sleazy", "must": ["peak-end-rule", ["default-effect", "endowment-effect"]], "never": ["fake-scarcity"]}
 ```
 
-An inner list passes when any one of its cards is found. They are written first so the cards are fitted to how people ask, and never the other way round. When an eval fails later, fix the card or the situation, not the expectation.
+An inner list passes when any one of its cards is found. Add `"routes": ["id"]` to an eval to test it the way an agent uses the router, with the situation chosen; without it the eval tests the guess. Write both kinds. They are written first so the cards are fitted to how people ask, and never the other way round. When an eval fails later, fix the card or the situation, not the expectation.
+
+Then put a third of the needs you collected into `holdout.jsonl` (same format) and do not look at them again while building. Evals are fixed against until they pass, so their pass rate says little about a new need; the holdout number is the honest one.
 
 ### 3. Write the cards
 
@@ -72,7 +74,7 @@ People ask in situations and cards answer in subjects, so the two often share no
  "words": ["cancel", "churn", "win back", "unsubscrib"], "cards": ["peak-end-rule", "default-effect"], "never": ["fake-scarcity"]}
 ```
 
-Take the situations from the evals of step 2. Twenty to sixty is the range: few enough to read in one look. `words` match at the start of a word and only let `find` guess when no situation was chosen. `never` holds the cards that look right here and are wrong.
+Take the situations from the evals of step 2. Twenty to sixty is the range: few enough to read in one look. `words` match at the start of a word and only let `find` guess when no situation was chosen, so use phrases only this situation would contain: `check` warns when the words of a situation fire on a large share of all asks. Five cards or fewer per situation: `check` warns on more, because a need that shares no word with them sees only the first five. `never` holds the cards that look right here and are wrong.
 
 ### 5. Describe the source
 
@@ -80,14 +82,15 @@ Take the situations from the evals of step 2. Twenty to sixty is the range: few 
 
 ### 6. Prove it
 
-1. `router.sh check <name>`: fix every FAIL. It refuses a card with a missing field, a `what` that is too short or too long, an `instead` that is not a card, an ask on two cards, and above all **an ask that does not find its own card** in the shortlist once that ask is removed from it. That last one means the card does not yet say, in other words, what its own asker wants. Justify every WARN or fix it.
+1. `router.sh check <name>`: fix every FAIL. It refuses a card with a missing field, a `what` that is too short or too long, an `instead` that is not a card, an ask on two cards, and above all **an ask that does not find its own card** in the shortlist once that ask is removed from it. The ask goes through the same path as `find` with no `--route`, so the failure is one of two things: the card does not yet say, in other words, what its own asker wants, or a situation fired on the ask and pushed the card out (the message names it: list the card there or narrow its words). Justify every WARN or fix it.
 2. `router.sh eval <name>`: every line passes, by fixing cards and situations.
-3. **Blind test.** Give a fresh subagent only the section "Route a need" above, the router's name, and eight needs that are in no eval, with the expected items written down before it starts. It must not see this conversation or the source. Count how often it reached the right item, and how often only after opening a card it did not use. Each miss becomes an eval and a fix. Without subagents, say this test was not run.
-4. **Describer test.** Give another fresh subagent ten items from the source, without their cards, and ask what a person would type to need each one. Run those through `find`. An item its own reader cannot reach has a card written in the wrong language.
+3. `router.sh eval <name> --holdout`: run it once, at the end, and report the number as printed. Do not fix anything against it. If you do, those needs are evals now: move them and write new holdout needs.
+4. **Blind test.** Give a fresh subagent only the section "Route a need" above, the router's name, and eight needs that are in no eval, with the expected items written down before it starts. It must not see this conversation or the source. Count how often it reached the right item, and how often only after opening a card it did not use. Each miss becomes an eval and a fix. Without subagents, say this test was not run.
+5. **Describer test.** Give another fresh subagent ten items from the source, without their cards, and ask what a person would type to need each one. Run those through `find`. An item its own reader cannot reach has a card written in the wrong language.
 
 ### 7. Report
 
-The router's path; items counted and cards written (they must match); situations; `check` and `eval` results as printed; blind and describer test scores, with what was fixed and what still misses; and the line to route with.
+The router's path; items counted and cards written (they must match); situations; `check`, `eval` and `eval --holdout` results as printed (the holdout number is the one to quote as performance); blind and describer test scores, with what was fixed and what still misses; and the line to route with.
 
 ## `/router add <name> <item>`
 
