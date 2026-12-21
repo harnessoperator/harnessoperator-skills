@@ -39,6 +39,8 @@ tmp=$(mktemp -d "${TMPDIR:-/tmp}/plan-run.XXXXXX") || exit 2
 locked=
 cleanup() { [ -n "$locked" ] && rm -rf "$run/.lock"; rm -rf "$tmp"; }
 trap cleanup EXIT
+# A reader that quits early (`| head`) is not an error worth printing.
+trap 'exit 0' PIPE
 
 die() { echo "plan-run: $*" >&2; exit 1; }
 now() { date +%FT%T; }
@@ -299,6 +301,10 @@ case $cmd in
     echo "- plan: $plan"
     echo "- project folder: ${folder:-NOT GIVEN in the plan header: ask the coordinator before touching anything}"
     echo "- model: $(col "$id" 5)"
+    # A subagent has its own session id, so the helper cannot find the definition by itself: name the file and the id it is saved under.
+    if [ -n "$def" ] && grep '^- Touches: ' "$tmp/mine" | grep -Eq "$(basename "$def" | sed 's/\./\\./g')|done/|definition"; then
+      echo "- definition file: ${def:-none} (to change it: write the full new text to a file, then \`CLAUDE_CODE_SESSION_ID=$(basename "${def:-x}" .md) bash ~/.claude/hooks/harnessoperator/done-contract.sh save < <file>\`; keep every other line as it is)"
+    fi
     echo "Work in the project folder; every relative path below is relative to it."
     echo
     section Goal "$tmp/plan"
@@ -349,7 +355,7 @@ case $cmd in
 - Do only this step. The text above is the whole order; nothing else in the plan is yours.
 - Write only the paths its Touches marks (write). Changing anything else is a failure, even a fix.
 - Run its Check exactly as written and quote the output.
-- In a git repo, once the Check passes, commit only your own paths: \`git commit -m "step $id: <title>" -- <paths>\`. Never \`git commit -a\`. Retry once if the index is locked.
+- In a git repo, once the Check passes, commit only your own paths: \`git add -- <paths>\` first (a new file is untracked and a bare commit of it fails), then \`git commit -m "step $id: <title>" -- <paths>\`. Never \`git commit -a\`. Retry once if the index is locked.
 - Stop after two identical failures: undo with the step's "If it fails" (your own commit only) and report.
 - A spike that answers no-go is not done: report REFUTED with the evidence.
 - If you took this step yourself with \`plan-run.sh next\`, record the result: \`plan-run.sh done|fail|refuted <PLAN.md> $id "<evidence>"\`.
