@@ -4,8 +4,9 @@
 # Usage: plan-run.sh waves   <PLAN.md>                      batches that can run together; "widest: N"
 #        plan-run.sh cost    <PLAN.md>                      steps per model and by size, with totals
 #        plan-run.sh ready   <PLAN.md> [models]             steps that can start now (models: sonnet,opus)
-#        plan-run.sh next    <PLAN.md> <agent> [models]     claim the first ready step; prints its id,
-#                                                           or GATE <id> <approver>, WAIT, BLOCKED ..., ALL DONE
+#        plan-run.sh next    <PLAN.md> <agent> [models] [--max N]
+#                                                           claim the first ready step; prints its id, or
+#                                                           GATE <id> <approver>, WAIT, FULL r/N, BLOCKED ..., ALL DONE
 #        plan-run.sh claim   <PLAN.md> <id> <agent>         claim one named step, only if it is ready
 #        plan-run.sh done    <PLAN.md> <id> <evidence>      record a finished step
 #        plan-run.sh fail    <PLAN.md> <id> <reason>        record a claimed step that stopped
@@ -218,11 +219,23 @@ case $cmd in
     awk -F'\t' '$1 == "R" { print $2 "\t" $3 "\t" $4 "\t" $5 } $1 == "G" { print "GATE " $2 " " $3 }' "$tmp/e" ;;
 
   next)
-    agent=$3; [ -n "$agent" ] || { echo "usage: plan-run.sh next <PLAN.md> <agent> [models]" >&2; exit 2; }
+    agent=$3 models=$4 max=
+    [ -n "$agent" ] || { echo "usage: plan-run.sh next <PLAN.md> <agent> [models] [--max N]" >&2; exit 2; }
+    # --max N is the swarm size: the dispatcher itself refuses to run more than N steps at once,
+    # so the limit does not depend on every coordinator remembering to count.
+    if [ "$models" = --max ]; then max=$5; models=; elif [ "$5" = --max ]; then max=$6; fi
+    if [ "$4" = --max ] || [ "$5" = --max ]; then
+      case $max in ''|0*|*[!0-9]*) die "--max needs a whole number above 0";; esac
+    fi
     need_approved; lock; need_fresh; stamp
-    engine "$4" > "$tmp/e"; v=$(verdict)
+    engine "$models" > "$tmp/e"; v=$(verdict)
     case $v in
       READY\ *) id=${v#READY }
+        # The S line counts the steps claimed and not yet reported; full means wait for a report.
+        if [ -n "$max" ]; then
+          running=$(awk -F'\t' '$1 == "S" { print $2 }' "$tmp/e")
+          [ "$running" -lt "$max" ] || { echo "FULL $running/$max"; exit 0; }
+        fi
         mkdir "$run/$id.claim" || die "step $id could not be claimed"
         printf '%s\n%s\n' "$agent" "$(now)" > "$run/$id.claim/by"
         logev "$id" claim "$agent" "$(( $(attempts "$id") + 1 ))" ""; echo "$id" ;;
@@ -356,6 +369,7 @@ case $cmd in
 - Write only the paths its Touches marks (write). Changing anything else is a failure, even a fix.
 - Run its Check exactly as written and quote the output.
 - In a git repo, once the Check passes, commit only your own paths: \`git add -- <paths>\` first (a new file is untracked and a bare commit of it fails), then \`git commit -m "step $id: <title>" -- <paths>\`. Never \`git commit -a\`. Retry once if the index is locked.
+- Leave nothing untracked in the project folder: no scratch, log or output files (no \`err.txt\`, no \`> out.txt\`). Put them in a temp directory outside the project; the tree must be clean when you report.
 - Stop after two identical failures: undo with the step's "If it fails" (your own commit only) and report.
 - A spike that answers no-go is not done: report REFUTED with the evidence.
 - If you took this step yourself with \`plan-run.sh next\`, record the result: \`plan-run.sh done|fail|refuted <PLAN.md> $id "<evidence>"\`.

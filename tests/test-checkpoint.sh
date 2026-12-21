@@ -911,6 +911,13 @@ prun order "$SP" 4 > "$PT/o4"
 check "plan-run: order carries the folder, the criterion, the assumption, the dependencies' results, Don't touch and the rules" "grep -q '^- project folder: /srv/plan-sandbox' '$PT/o4' && grep -q '^| A1 ' '$PT/o4' && grep -q 'reloading keeps the last tip' '$PT/o4' && grep -q 'step 1: done — A1 verified' '$PT/o4' && grep -q \"^## Don't touch\" '$PT/o4' && grep -q 'Never .git commit -a' '$PT/o4' && grep -q 'Remember the last tip' '$PT/o4'"
 check "plan-run: order tells a step that writes the definition where it is and how to save it" "prun order '$SP' 6 | grep -q '^- definition file: .*plan-swarm-contract.md' && prun order '$SP' 6 | grep -q 'CLAUDE_CODE_SESSION_ID=plan-swarm-contract'"
 check "plan-run: order tells a step to git add a new file before committing it" "grep -q 'git add -- <paths>' '$PT/o4'"
+check "plan-run: order forbids scratch files in the project folder" "grep -q 'Leave nothing untracked' '$PT/o4' && grep -q 'err.txt' '$PT/o4'"
+SM=$(fresh maxcap)
+check "plan-run: next --max N hands out steps until N are running, then says FULL" "[ \"\$(prun next '$SM' a1 --max 1)\" = 1 ] && [ \"\$(prun next '$SM' a2 --max 1)\" = 'FULL 1/1' ] && [ ! -d '$PT/maxcap/PLAN.run/2.1.claim' ] && [ \"\$(prun next '$SM' a2 --max 2)\" = 2.1 ] && [ \"\$(prun next '$SM' a3 --max 2)\" = WAIT ]"
+check "plan-run: next --max takes a models list before it, and a finished step frees a slot" "prun done '$SM' 1 ok >/dev/null && prun done '$SM' 2.1 ok >/dev/null && [ \"\$(prun next '$SM' a4 sonnet,opus,fable --max 1)\" = 2.2 ] && [ \"\$(prun next '$SM' a5 sonnet,opus,fable --max 1)\" = WAIT ]"
+check "plan-run: next --max refuses 0, text and a missing number" "! prun next '$SM' a5 --max 0 >/dev/null 2>&1 && ! prun next '$SM' a5 --max x >/dev/null 2>&1 && ! prun next '$SM' a5 --max >/dev/null 2>&1"
+SN=$(fresh nocap)
+check "plan-run: next without --max still has no limit" "[ \"\$(prun next '$SN' a1)\" = 1 ] && [ \"\$(prun next '$SN' a2)\" = 2.1 ]"
 check "plan-run: a reader that quits early (| head) leaves no error" "[ -z \"\$(prun status '$SP' 2>&1 >/dev/null | head -c 200; prun status '$SP' 2>&1 | head -1 >/dev/null)\" ] && ! (prun status '$SP' 2>&1 | head -1) | grep -qi 'broken pipe'"
 check "plan-run: order carries only its own step, its parents, and the findings its Context names" "! prun order '$SP' 5 | grep -q 'Remember the last tip' && prun order '$SP' 5 | grep -q 'Fit a 360 px' && prun order '$SP' 2.1 | grep -q 'testing it in isolation' && prun order '$SP' 5 | grep -q 'and no CSS' && ! prun order '$SP' 5 | grep -q 'No tests, no'"
 check "plan-run: order of a step that does not exist fails" "! prun order '$SP' 42 >/dev/null 2>&1"
