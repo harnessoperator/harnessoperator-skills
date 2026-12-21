@@ -9,6 +9,8 @@ The first word is **N**, the total number of subagents. The rest is what to push
 
 An adventure is `/swarm` with `/try` inside every worker: the same model mix, but nobody gets a sensible piece of work. Each worker gets its own territory and takes the big swing there. The point is breadth of daring: N different far-out directions, not N copies of the same good idea.
 
+**An approved plan is not an adventure.** If the user asks to run `PLAN.md` (`status: approved` in `$(bash ~/.claude/hooks/harnessoperator/checkpoint-dir.sh)`), this is `/swarm N` on the plan, not territories: every worker loops `bash ~/.claude/hooks/harnessoperator/plan-run.sh next "$PLAN" <name> [models]`, runs the step it is given from `plan-run.sh order`, and records `done`, `fail` or `refuted`; `WAIT` means try again shortly, `GATE` and `BLOCKED` mean stop and tell the user, `ALL DONE` means stop. Follow `/swarm`'s "Swarm the plan" section for the rest.
+
 ## 1. Compute the mix
 
 Same mix as `/swarm`, don't recompute:

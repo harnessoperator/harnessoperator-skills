@@ -1,7 +1,8 @@
 # Plan — plan-sandbox — 2026-12-20 23:40
-- brief: none
-- definition: contract.md
-- status: draft
+- brief: plan-swarm-brief.md
+- definition: plan-swarm-contract.md
+- folder: /srv/plan-sandbox
+- status: approved
 - format: 2
 
 ## Goal
@@ -68,7 +69,7 @@
 - Needs: tools: `node` 18 or later (found: v26.8.2) · environment: `plan-sandbox/` folder
 - Depends on: none
 - Produces: `test/calc.test.js`, failing for the right reason.
-- Check: `node --test test/calc.test.js` -> expect failures mentioning `calc.js`; today: no `test/` folder
+- Check: `node --test test/calc.test.js` -> expect failures mentioning `calc.js`; after 2.2: 0 failures; today: no `test/` folder
 - Edge cases: 100/10/4 -> tip 10, total 110, perPerson 27.5 · 100/10/3 -> perPerson 36.67 · bill 0, -5 or NaN -> null · bill 0.005 -> null · people 0, NaN or -2 -> 1 · people 2.5 -> 2 · pct 0 -> tip 0 · pct NaN -> tip 0 · pct 100 -> total is double the bill · bill 1.005, pct 0, people 1 -> perPerson 1.01 · bill 0.3, pct 0 -> total 0.3. Every behaviour step 2.2 adds appears here as a test.
 - If it fails: `rm -r test/`; stop after two failed attempts to get a module-not-found failure and ask.
 - Door: two-way
@@ -96,7 +97,7 @@
 
 ### 3. Wire the page to `split()`
 - What: a People input and three labelled results (tip, total, per person) driven by `calc.js`, with a hint for an invalid bill.
-- For the AI: edit `index.html` only. Add `<script src="calc.js"></script>` before the inline script; add `<input id=people type=number min=1 value=1>` with `<label>` elements for all three inputs; replace the click handler body with a call to `split(Number(bill.value), Number(pct.value), Number(people.value))`; render `null` as `Enter a bill above 0`, otherwise three lines with `toFixed(2)`. Keep the page free of libraries. Replace `<p id=out>` with three elements `#out-tip`, `#out-total`, `#out-per`; the hint goes into `#out-tip` and the other two are cleared; write with `textContent`, never `innerHTML`, so a second press replaces and never appends. Labels read `Bill`, `Tip %`, `People`. Leave tip storage to step 4 and styling to step 5. When the check passes, commit locally (`git commit -am "step 3"`) so a later revert cannot undo this step.
+- For the AI: edit `index.html` only. Add `<script src="calc.js"></script>` before the inline script; add `<input id=people type=number min=1 value=1>` with `<label>` elements for all three inputs; replace the click handler body with a call to `split(Number(bill.value), Number(pct.value), Number(people.value))`; render `null` as `Enter a bill above 0`, otherwise three lines with `toFixed(2)`. Keep the page free of libraries. Replace `<p id=out>` with three elements `#out-tip`, `#out-total`, `#out-per`; the hint goes into `#out-tip` and the other two are cleared; write with `textContent`, never `innerHTML`, so a second press replaces and never appends. Labels read `Bill`, `Tip %`, `People`. Leave tip storage to step 4 and styling to step 5. When the check passes, commit only `index.html`, so a later undo cannot reach this step.
 - Why: C1 is what a visitor sees; without this step the tested function is invisible.
 - Touches: `index.html` (write, lines 1-4)
 - Needs: tools: the built-in browser · files: `index.html`, `calc.js`
@@ -104,7 +105,7 @@
 - Produces: `index.html` showing tip, total and per person; ids `#out-tip`, `#out-total`, `#out-per`.
 - Check: load `http://localhost:8765/index.html`, set bill 100, tip 10, people 4, press Calculate; read the `textContent` of `#out-tip`, `#out-total`, `#out-per` (each value in its own element, its label outside it) -> expect `10.00`, `110.00`, `27.50`; today: the three elements do not exist (`null`). look: browser console
 - Edge cases: bill empty -> hint in `#out-tip`, no `NaN` anywhere · people 0 -> uses 1 · a second press replaces the values, never appends · bill 1e9 -> amounts in plain digits (display lives here, not in `calc.js`)
-- If it fails: `git checkout index.html`; stop after two failures and ask.
+- If it fails: `git revert` this step's own commit; stop after two failures and ask.
 - Door: two-way
 - Covers: C1
 - Size: M
@@ -121,7 +122,7 @@
 - Produces: a persisted `tip` key; `#pct` restored on load.
 - Check: run `localStorage.clear()`, then `pct.value='15'; pct.dispatchEvent(new Event('input'))` (a script assignment alone fires no event), reload, read `document.querySelector('#pct').value` -> expect `"15"`; today: `"10"` (the default). look: browser console
 - Edge cases: stored value `abc` -> ignored, default 10 · stored 250 -> restored as 250 · stored -3 -> ignored · storage blocked -> page still calculates, tip not remembered
-- If it fails: `git checkout index.html`; stop after two failures and ask.
+- If it fails: `git revert` this step's own commit; stop after two failures and ask.
 - Door: two-way
 - Covers: C2
 - Size: S
@@ -133,12 +134,13 @@
 - For the AI: in `index.html` add `<meta name=viewport content="width=device-width,initial-scale=1">` and a small `<style>` that stacks the labelled inputs in one column with `width:100%` and `box-sizing:border-box`. Avoid fixed pixel widths. Number inputs overflow when a label is long; test with the longest label.
 - Why: C3; today there is no viewport meta and no CSS.
 - Touches: `index.html` (write, head and style)
+- Context: `index.html:1-4`
 - Needs: tools: the built-in browser with a 360 px viewport (`resize_window` 360x740)
 - Depends on: 3
 - Produces: a mobile-safe layout.
 - Check: at a 360 px emulated viewport, with bill 123456789, tip 10, people 3 calculated, run `!!document.querySelector('meta[name=viewport]') && window.innerWidth === 360 && document.documentElement.scrollWidth === document.documentElement.clientWidth` -> expect `true`; today: `false` (no viewport meta, so `innerWidth` reads about 980 and the width comparison alone would be vacuously true). look: browser console
 - Edge cases: results with 9-digit amounts (the bill above) -> no sideways scroll · landscape 740 px -> still fits
-- If it fails: `git checkout index.html`; stop after two failures and ask.
+- If it fails: `git revert` this step's own commit; stop after two failures and ask.
 - Door: two-way
 - Covers: C3
 - Size: S
@@ -149,7 +151,7 @@
 - What: run all three criterion checks once, after the last edit, and record the results.
 - For the AI: after step 5 is done, run `node --test test/calc.test.js`, then load the page fresh, re-run the checks of steps 3, 4 and 5 in that order, and write the quoted results into the definition (through `done-contract.sh save`) as one line under each criterion: `  - evidence: <YYYY-MM-DD HH:MM> <short sha> — <quoted result>`; compare each timestamp with the last commit's time. Evidence from before the last edit does not count; if anything is edited here, repeat from the top.
 - Why: the definition counts a criterion as met only with evidence from after the last edit.
-- Touches: the definition file (write, evidence lines only) · `index.html` (read)
+- Touches: `plan-swarm-contract.md` (write, evidence lines only) · `index.html` (read)
 - Needs: tools: the built-in browser · tools: `node` 18 or later
 - Depends on: 4, 5
 - Produces: evidence lines under C1, C2 and C3.

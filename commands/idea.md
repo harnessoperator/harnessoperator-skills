@@ -88,7 +88,7 @@ Every open question must be answered first, or turned into an Assumption with th
 2. **The definition of done.** Follow `/define-done`'s steps 1 and 5: its rule for a contract that is already open (ask: replace it, or add to it?), its exact file shape, and `bash ~/.claude/hooks/harnessoperator/done-contract.sh save` with the whole file on stdin. Never the Write or Edit tool for it: Claude Code refuses files under `~/.claude` in some modes. Take `session:` from the file name `… path` prints and a new `id` from the `od` line in its shape. Set `agreed: confirmed` and `status: open` (or `draft`, as above). `/define-done`'s `create_task` rule applies here too. Its Goal is the idea, quoted. Add a History line: `- <YYYY-MM-DD HH:MM> — defined by /idea; approved: "<the user's words>"`.
 3. **Confirm.** Print both paths and the criteria count in two lines.
 
-Then start on the plan's first step, unless the user said to plan only. From here the brief is the recipe and the definition decides when it is done: `/is-done` measures the gap, `/done` closes it.
+Then offer the next step in one line: for work of more than a few steps, or work several agents could share, "`/plan` turns this into a checked step-by-step plan that any number of agents can run"; for small work, start on the plan's first step, unless the user said to plan only. From here the brief is the recipe and the definition decides when it is done: `/is-done` measures the gap, `/done` closes it.
 
 Rules:
 - Never strengthen the user's words, and never put your preference in as their requirement.

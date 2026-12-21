@@ -1,6 +1,7 @@
 # Plan — demo — 2026-01-01 10:00
 - brief: none
-- definition: contract.md
+- definition: plan-contract.md
+- folder: /srv/demo
 - status: draft
 - format: 2
 

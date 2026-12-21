@@ -1,5 +1,5 @@
 ---
-description: Gather everything an approved plan needs before any building - collects the needs of every step into one checked list, waits for your changes, and on "go" or "start" prepares what is the agent's and begins the plan
+description: Gather everything an approved plan needs before any building - collects the needs of every step into one checked list, waits for your changes, and on "go" or "start" prepares what is the agent's and runs the plan step by step through the dispatcher, each step on its own model
 argument-hint: "[empty | go | start | prepare only | changes to the list]"
 ---
 
@@ -11,7 +11,7 @@ Run every command from the session's working directory (umbrella rule as in `/ch
 
 ## 1. Find the plan
 
-`d=$(bash ~/.claude/hooks/harnessoperator/checkpoint-dir.sh)`; read `$d/PLAN.md`, `$d/BRIEF.md` and the definition (`bash ~/.claude/hooks/harnessoperator/done-contract.sh path`).
+`d=$(bash ~/.claude/hooks/harnessoperator/checkpoint-dir.sh)`; read `$d/PLAN.md`, `$d/BRIEF.md` and the definition named on the plan's `- definition:` header line (not `done-contract.sh path`, which names this session's file, and this may be a different session from the one that planned). Set `PLAN="$d/PLAN.md"` and `RUN=~/.claude/hooks/harnessoperator/plan-run.sh`.
 
 - **No `PLAN.md`:** say so and offer `/plan`. Stop.
 - **Plan `status: draft`:** say "The plan is not approved yet", show nothing else, and stop. Preparing for a plan that may change wastes work.
@@ -22,7 +22,13 @@ Run every command from the session's working directory (umbrella rule as in `/ch
 Start from the plan's own words: `bash ~/.claude/hooks/harnessoperator/plan-check.sh needs "$d/PLAN.md"` prints every declared need, merged, with the steps that use it. Then go through the steps and substeps yourself (their **Touches**, **For the AI** and **Check** lines) for what the plan forgot. Build one list:
 
 - Merge duplicates: the same need for several steps is one item, listing every step that uses it.
+- A need marked `produced by <id>` is a file an earlier step creates. It is not gathered; list it under "Already ready" as `made by step <id>`.
 - Add what the plan forgot but the steps clearly require (a tool a command needs, a folder a path points at). Mark these `added by /prepare`; they are the user's to veto.
+- Add the run's own needs, which no step declares:
+  - `environment`: the project folder from the plan's `- folder:` line exists; in a git repo the tree is clean and a commit can be made (`git status --short` empty, `git config user.email` set), since every step ends with its own commit.
+  - `tools`: each model the plan uses can be launched from this session (`bash $RUN cost "$PLAN"` names them), and every tool a step needs is reachable from a subagent, not only from this session (a browser pane, an MCP server, a signed-in CLI).
+  - `approvals`: one item per one-way door, naming its step and approver (`bash $RUN waves` lists the steps; the plan's Door lines name the approvers). The approval itself is given at run time, with `plan-run.sh approve`; listing it now means nobody is surprised.
+  - `environment`: the number of agents. `widest: N` from `bash $RUN waves "$PLAN"` is the most that can work at once; more is waste.
 - Group by kind: `info`, `access`, `files`, `tools`, `environment`, `approvals`, `time`.
 - Give each item an id `N1, N2 ...` and keep it forever.
 
@@ -50,6 +56,7 @@ Show:
 ```
 ## Prepare — <project> — <plan goal, short>   (<PLAN.md path>)
 <n> needs · <n> ready · <n> missing · <n> unknown
+<n> steps: <n> sonnet · <n> opus · <n> fable · <n> S · <n> M   (from plan-run.sh cost) · widest <n>
 
 ### Yours to provide
 - N3 · info · <need> — used by 2.1, 4 — <the exact question or action>
@@ -82,9 +89,21 @@ Save the list as `$d/PREPARE.md` (archive an earlier one like `/brief` does: `mv
 
 ## 6. Start the work
 
-Unless the user said "prepare only": when the status is `ready`, begin the plan's step 1 now, following it as the recipe. Where only some steps are blocked, begin the first unblocked step and say which are held. Each step's own **Check** is run before moving on; each one-way door waits for its named approver.
+Unless the user said "prepare only": when the status is `ready` (or some steps are unblocked), run the plan through the dispatcher (`plan-run.sh next`), one step at a time, which is `/swarm 1` on this plan. Never follow the plan by hand in this session: that drops each step's model and leaves no record a later session or `/swarm` can resume from.
 
-With `prepare only`, stop after step 5 and say "Ready. Say `start` to begin step 1."
+Loop:
+1. `bash $RUN next "$PLAN" prepare` prints the next step's id (it also claims it), or:
+   - `GATE <id> <approver>`: a one-way door. Show the step's What and ask its approver. On a clear yes, `bash $RUN approve "$PLAN" <id> "<their words, quoted>"` and loop; otherwise stop.
+   - `WAIT`: should not happen with one agent; run `bash $RUN status "$PLAN"` and say what is in flight.
+   - `BLOCKED ...`: a step failed or a spike was refuted. Show `status` and stop; the user decides between a retry (`release`) and `/plan <change>`.
+   - `ALL DONE`: go to the last paragraph.
+2. Launch one Agent with `model` set to the step's model (the `model:` line of its order: `sonnet`, `opus` or `fable`; never `subagent_type: "fork"`, which ignores `model`). Its brief is exactly `bash $RUN order "$PLAN" <id>`.
+3. When it reports, run the step's Check yourself before believing it. Pass: `bash $RUN done "$PLAN" <id> "<the evidence>"`. A spike that answered no-go: `bash $RUN refuted "$PLAN" <id> "<the evidence>"`. Fail: run the step's own undo, then `bash $RUN fail "$PLAN" <id> "<why>"`, and ask whether to retry.
+4. Back to 1. A need that was waived holds back the steps that use it: say so when one comes up.
+
+On `ALL DONE`, do what `/swarm` does at the end: a Fable review of the changes, then `/is-done`. For more than one agent at a time, the user runs `/swarm <N>` instead; it uses the same dispatcher and ledger, so either can pick up where the other stopped.
+
+With `prepare only`, stop after step 5 and say "Ready. Say `start` to run the plan, or `/swarm <N>` to run it with N agents."
 
 Rules:
 - The plan's Needs are the source; this command collects and verifies, it does not redesign the plan. A needed change to a step goes back through `/plan`.

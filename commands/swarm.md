@@ -13,19 +13,27 @@ Check first: `d=$(bash ~/.claude/hooks/harnessoperator/checkpoint-dir.sh)`; does
 
 ### Swarm the plan
 
-N is how many agents may run **at the same time**. The plan, not a fixed mix, decides each agent's model: every step carries its own (`Sonnet 5.5`, `Opus 5.5` or `Fable 5.2`), chosen as the cheapest that can pass its Check. The same plan runs with N = 1 (one step at a time, in order) or N = 20 (everything that is ready at once); the dispatcher never starts a step before its dependencies are finished, and never runs two steps together that write the same file.
+N is how many agents may run **at the same time**. The plan, not a fixed mix, decides each agent's model: every step carries its own (the names are the `MODELS` line of `plan-check.sh`; `plan-check.sh models` prints them), chosen as the cheapest that can pass its Check. The same plan runs with N = 1 (one step at a time, in plan order, riskiest first) or N = 20 (everything that is ready at once); the dispatcher never starts a step before its dependencies are finished, never runs two steps together that write the same path, and never starts a one-way door nobody approved.
 
-Set `PLAN="$d/PLAN.md"` and `RUN=~/.claude/hooks/harnessoperator/plan-run.sh`. State the shape in one line before launching, from `bash $RUN waves "$PLAN"`: the number of steps, waves, the widest wave and the model mix, e.g. `plan swarm 8: 14 steps · 5 waves · widest 4 · 9 sonnet · 4 opus · 1 fable`. If N is larger than the widest wave, say the extra agents will idle and use fewer.
+Set `PLAN="$d/PLAN.md"` and `RUN=~/.claude/hooks/harnessoperator/plan-run.sh`. State the shape in one line before launching, from `bash $RUN waves "$PLAN"` and `bash $RUN cost "$PLAN"`: the number of steps, waves, the widest wave and the model mix, e.g. `plan swarm 8: 14 steps · 5 waves · widest 4 · 9 sonnet · 4 opus · 1 fable`. If N is larger than the widest wave, say the extra agents will idle and use fewer. If `$d/PLAN.run/` exists, this is a resumed run: show `bash $RUN status "$PLAN"` first.
 
-Loop until the dispatcher says `ALL DONE`:
-1. `bash $RUN ready "$PLAN"` lists the steps that can start now (id, model, size, title), biggest first.
-2. For each, while fewer than N agents are running: `bash $RUN claim "$PLAN" <id> <agent-name>` (it refuses a step already taken), then launch one Agent with `model` set to the step's model (`sonnet`, `opus` or `fable`; never `subagent_type: "fork"`, which ignores `model`). Launch all of them in one message. The brief is exactly `bash $RUN order "$PLAN" <id>` (the Goal, Current state, Baseline and that one step), plus: do only this step; touch only the files its Touches lists as written; run its Check and report the output; when it passes, commit only your own paths (`git commit -m "step <id>" -- <paths>`; retry once if the index is locked); stop after two identical failures and report; report what you changed (paths), what you verified, what you did not.
-3. When an agent reports, run the step's Check yourself before believing it. Pass: `bash $RUN done "$PLAN" <id> "<the evidence>"`. Fail: `bash $RUN fail "$PLAN" <id> "<why>"`, then decide with the user whether to retry (`release`) or stop. Then go back to 1.
-4. `bash $RUN status "$PLAN"` shows every step; a claim with no report long after its Size suggests a lost agent: `release` it and relaunch.
+Loop until the dispatcher says `ALL DONE`. While fewer than N agents are running, ask for work, one call per free slot:
+1. `bash $RUN next "$PLAN" <agent-name>` claims the next ready step under a lock and prints its id; that is the only way to take a step (`ready` is for display; it checks nothing). Otherwise it prints:
+   - `GATE <id> <approver>`: the step is a one-way door. Stop launching, show the step's What and ask its approver. On a clear yes: `bash $RUN approve "$PLAN" <id> "<their words, quoted>"`. Never approve on anyone's behalf.
+   - `WAIT`: nothing more can start until a running step finishes. Wait for a report.
+   - `BLOCKED <ids> (failed: ...; refuted: ...)`: nothing can ever start again without a decision. Stop, show `status`, and ask: retry a failed step, or `/plan <change>` after a refuted spike.
+   - `ALL DONE`: go to the end.
+2. For each id: launch one Agent with `model` set to the step's model (the `model:` line of its order: `sonnet`, `opus` or `fable`; never `subagent_type: "fork"`, which ignores `model`). Launch all of a round in one message. The brief is exactly `bash $RUN order "$PLAN" <id>`: it carries the project folder, the goal, the findings, the criteria, the assumptions, the parent steps, what the dependencies reported, Don't touch, and the rules (only this step, only its written paths, commit only its own paths, stop after two identical failures, report format).
+3. When an agent reports, believe nothing yet:
+   - Compare what it changed with what the step may write: `git diff --name-only <sha>~1 <sha>` for its commit (or `git status --short` when there is none) against the `(write` paths in its Touches. An undeclared path is a fail, however good the change.
+   - Run the step's Check yourself. A suite-wide check (the whole test run, a type check) waits until no other agent is mid-edit, or the plan names it with `` `git:worktree` (write) `` so the dispatcher keeps it alone.
+   - Pass: `bash $RUN done "$PLAN" <id> "<the evidence>"`. A spike that answered no-go: `bash $RUN refuted "$PLAN" <id> "<the evidence>"`, which keeps its dependants blocked.
+   - Fail: run the step's "If it fails" undo (its own commit only, so no other agent's work is lost), then `bash $RUN fail "$PLAN" <id> "<why>"`. A step gets two attempts: `bash $RUN release "$PLAN" <id>` opens the second, which may run one model up if the failure looked like a capability gap (say so in the release reason); a third needs the user's yes and `--force`.
+4. `bash $RUN status "$PLAN"` shows every step and ends with a summary and the next action; `PLAN.run/log.tsv` has every claim with its time and attempt. A claim with no report long after its Size suggests a lost agent: undo its partial edits, `release` it, and relaunch.
 
 When it says `ALL DONE`: launch a Fable reviewer (as in step 4 below) over every step's report and the changed paths, then run `/is-done`. Never call the plan finished from the agents' reports alone.
 
-Sessions you did not launch from here (other windows, `/adventure` workers) can join the same plan on their own: each loops `bash $RUN next "$PLAN" <name> <models>` (models, e.g. `sonnet,opus`, limits what it will take), does the step it prints, and calls `done`; `WAIT` means nothing is ready yet, `ALL DONE` means stop.
+Sessions you did not launch from here (other windows, `/adventure` workers) can join the same plan on their own: each loops `bash $RUN next "$PLAN" <name> <models>` (models, e.g. `sonnet,opus`, limits what it will take), runs `bash $RUN order "$PLAN" <id>` and does that step, then records `done`, `fail` or `refuted` itself; `WAIT` means try again shortly, `GATE` and `BLOCKED` mean stop and tell the user, `ALL DONE` means stop.
 
 ## 1. Compute the mix
 
