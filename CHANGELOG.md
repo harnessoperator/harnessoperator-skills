@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **`/swarm N` is enforced by the dispatcher, and step agents leave the tree clean** (found by a live `/swarm 4` run of a 10-step plan: 51 of 51 tests, every step on its own model, no `index.lock` collision).
+  - `plan-run.sh next <PLAN.md> <agent> [models] --max N` prints `FULL <running>/<N>` instead of a step when N are already running; before, the limit lived only in the coordinator's counting, and a probe call claimed a fifth step. Without `--max` nothing changes.
+  - `order` now tells the agent to leave nothing untracked in the project folder (a step agent had left an empty `err.txt`, which would have failed a clean-tree check).
+  - 5 new tests (414 in all).
+
 - **`/plan` and `/prepare` hardened after a hostile review: a plan now runs safely with any number of agents.**
   - `plan-run.sh`: `claim` takes a step only if it is ready (dependencies finished, no running step writes the same path) and refuses unknown ids, parents and paths; `/swarm` takes steps with `next`, which claims under the lock. Ready steps come in plan order, riskiest first, not by size.
   - A failed step or a refuted spike (new `refuted`) ends the run with `BLOCKED <ids> (failed: ...; refuted: ...)` instead of an endless `WAIT`; `fail` and `done` need a claim.
