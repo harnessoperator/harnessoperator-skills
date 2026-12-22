@@ -953,6 +953,26 @@ check "plan-run: a lock left by a dead process is taken over at once" "s=\$(date
 mkdir -p "$PT/big"; { printf '# Plan — big\n- status: approved\n\n## Goal\n"x"\n\n## Steps\n'; i=1; while [ $i -le 60 ]; do printf '### %d. Step %d\n- Touches: `f%d.js` (write)\n- Depends on: none\n- Size: S\n- Model: Sonnet 5.5 — x\n\n' $i $i $i; i=$((i + 1)); done; } > "$PT/big/PLAN.md"
 for a in $(seq 1 20); do prun next "$PT/big/PLAN.md" "ag$a" > "$PT/big/n$a" 2> "$PT/big/e$a" & done; wait
 check "plan-run: twenty agents asking at once on a 60-step plan all get a step, none twice" "[ \"\$(cat '$PT'/big/n* | grep -c '^[0-9]')\" = 20 ] && [ -z \"\$(cat '$PT'/big/n* | sort | uniq -d)\" ] && ! grep -q 'could not take' '$PT'/big/e*"
+
+# --- locks: two callers must never both hold one ------------------------------------------
+# Ubuntu 26.04's mkdir exits 0 for a caller that lost the race (uutils/coreutils#13970), and
+# the single rounds above missed that in half of the CI runs. So the real race runs for many
+# rounds, and then once with a mkdir that always lies to the loser, which shows a lock that
+# depends on mkdir at once and on every system.
+LK="$PT/lk"; mkdir -p "$LK/bin" "$LK/d" "$LK/ds" "$LK/ps"; cp "$PT/big/PLAN.md" "$LK/ps/"; realmkdir=$(command -v mkdir)
+printf '#!/bin/sh\ncase $1 in -*) exec "%s" "$@" ;; esac\n[ -e "$1" ] && exit 1\nsleep 0.3\n"%s" "$1" 2>/dev/null || [ -d "$1" ]\n' "$realmkdir" "$realmkdir" > "$LK/bin/mkdir"; chmod +x "$LK/bin/mkdir"
+ids() { grep -oE '^## D[0-9]+' "$(dl path "$1")" | sort "${@:2}" | wc -l | tr -d ' '; }
+race_dl() { for i in 1 2 3 4 5 6 7 8; do (entry "Racer $i" | dl add "$1" >/dev/null) & done; wait; }
+race_run() { for a in $(seq 1 20); do prun next "$1/PLAN.md" "ag$a" > "$1/n$a" 2>&1 & done; wait; }
+once() { [ "$(cat "$1"/n* | grep -c '^[0-9]')" = 20 ] && [ -z "$(cat "$1"/n* | sort | uniq -d)" ]; }
+( for r in 1 2 3 4 5 6 7 8 9 10 11 12; do race_dl "$LK/d"; done ) &
+( for r in 1 2 3 4 5 6; do mkdir -p "$LK/p$r"; cp "$PT/big/PLAN.md" "$LK/p$r/"; race_run "$LK/p$r"; once "$LK/p$r" || echo "$r" >> "$LK/twice"; done ) &
+( PATH="$LK/bin:$PATH"; race_dl "$LK/ds"; race_run "$LK/ps" ) &
+wait
+check "decision-log add: 12 rounds of 8 sessions give 96 different IDs" '[ "$(ids "$LK/d")" = 96 ] && [ "$(ids "$LK/d" -u)" = 96 ]' "$(ids "$LK/d") entries, $(ids "$LK/d" -u) different IDs"
+check "plan-run: 6 rounds of twenty agents never hand out a step twice" '[ ! -e "$LK/twice" ]' "rounds $(cat "$LK/twice" 2>/dev/null | paste -sd " " -)"
+check "decision-log add: IDs differ even where mkdir tells the loser it won" '[ "$(ids "$LK/ds" -u)" = 8 ]' "$(ids "$LK/ds" -u) different IDs of 8"
+check "plan-run: no step is handed out twice even where mkdir tells the loser it won" 'once "$LK/ps"' "$(cat "$LK"/ps/n* | sort | uniq -d | wc -l | tr -d ' ') steps given twice"
 rm -rf "$PT"
 check "/swarm runs a plan with next (never a bare claim), stops at GATE and BLOCKED, and checks writes against Touches" "grep -qF 'bash \$RUN next \"\$PLAN\"' \"$CMDS/swarm.md\" && ! grep -qF 'RUN claim' \"$CMDS/swarm.md\" && grep -qF 'GATE' \"$CMDS/swarm.md\" && grep -qF 'BLOCKED' \"$CMDS/swarm.md\" && grep -qF 'git diff --name-only' \"$CMDS/swarm.md\""
 check "/prepare runs the plan through the dispatcher and reads the definition from the plan" "grep -qF 'plan-run.sh next' \"$CMDS/prepare.md\" && grep -qF 'plan-run.sh cost' \"$CMDS/prepare.md\" && grep -qF -e '- definition:' \"$CMDS/prepare.md\" && grep -qF 'produced by' \"$CMDS/prepare.md\""
