@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-15-intel]  # macos-latest (arm64) stopped getting runners 2026-12-08; macos-14 is retired
+        os: [ubuntu-latest, macos-latest, macos-26, macos-26-intel, macos-15, macos-15-intel]  # PROBE: which types get a runner
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
