@@ -12,11 +12,6 @@ argues for it again. `/roadmap` keeps this file; `bash scripts/roadmap.sh check`
 - done when: `/upkeep` and `/roadmap` are merged and installed, and `upkeep.sh check --online` on this repo shows no false public fact
 - since: 2026-12-22
 
-### R2 — On Ubuntu 26.04 two sessions can get the same decision number or plan step
-- why: `decision-log.sh` and `plan-run.sh` use `mkdir` as their lock, and on that system two callers can both succeed; the tests for it have failed on `main` since mid-December, while macOS passes
-- done when: both locks hold there, and the last run on `main` is green on both systems
-- since: 2026-12-22
-
 ## Next
 ### R3 — The website and the guide describe an older version of the skills
 - why: harnessoperator.io says 17 commands and 280 tests; the skills index was last corrected two releases ago
@@ -36,4 +31,5 @@ argues for it again. `/roadmap` keeps this file; `bash scripts/roadmap.sh check`
 - Deleting anything during upkeep: archives cost little, and a wrong delete costs trust (2026-12-22)
 
 ## Shipped
+- R2 · 2026-12-22 · On Ubuntu 26.04, sessions working at the same time each get their own decision number and plan step
 - R0 · 2026-12-21 · An agent finds the right item in a source too big to read (`/router`)

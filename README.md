@@ -151,6 +151,7 @@ own entries, and backs up every file it changes first
 | `scripts/lesson-mine.sh` | `~/.claude/hooks/harnessoperator/lesson-mine.sh` (run by `/lesson mine`, not a hook) |
 | `scripts/distill-gather.sh`, `scripts/distill-check.sh` | `~/.claude/hooks/harnessoperator/` (run by `/distill`, not hooks) |
 | `scripts/decision-log.sh`, `scripts/checkpoint-dir.sh` | `~/.claude/hooks/harnessoperator/` (run by `/decision`, `/checkpoint`, `/summary` and `/brief`, not hooks) |
+| `scripts/lock.sh` | `~/.claude/hooks/harnessoperator/lock.sh` (the lock `decision-log.sh` and `plan-run.sh` share, not a hook) |
 | `scripts/done-contract.sh` | `~/.claude/hooks/harnessoperator/done-contract.sh` (run by `/define-done`, `/is-done` and `/done`, not a hook) |
 | `scripts/router.sh` | `~/.claude/hooks/harnessoperator/router.sh` (run by `/router`, not a hook). Routers you build live in `~/.claude/routers/`, which the installer never touches |
 | `scripts/upkeep.sh`, `scripts/roadmap.sh` | `~/.claude/hooks/harnessoperator/` (run by `/upkeep` and `/roadmap`, not hooks). Profiles, reports and archives live in `~/.claude/upkeep/`, which the installer never touches |
@@ -826,7 +827,7 @@ bash tests/test-upkeep.sh
 bash tests/test-upkeep-safety.sh
 ```
 
-571 black-box tests run the real hook, helper scripts, installer and uninstaller against a temporary
+578 black-box tests run the real hook, helper scripts, installer and uninstaller against a temporary
 `HOME`, so your own `~/.claude` is never touched. They cover hardlinks, retention,
 session-aware pointers, path handling, permissions, installer idempotency and
 uninstall, and what a hostile web page, an odd file name or a failing tool can do to a

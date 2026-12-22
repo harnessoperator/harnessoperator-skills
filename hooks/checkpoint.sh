@@ -245,12 +245,16 @@ case "$event" in
         # match on the physical cwd. shortcut: the prefix also catches a sibling like
         # "<cwd>-old", harmless.
         p=$(slugify "$(cd "$cwd" 2>/dev/null && pwd -P || echo "$cwd")")
+        # Only ls sorts by time, and every path here ends in a slug and a fixed name, which
+        # ls prints as they are; a glob, as ShellCheck asks for, would lose the order.
+        # shellcheck disable=SC2010
         recent=$(ls -t "$base/$p"-*/CHECKPOINT.md "$base/$p"-*/latest.md 2>/dev/null | grep -v -- "^$base/$p--session-" \
           | while IFS= read -r f; do d=$(dirname "$f"); case " $seen " in (*" $d "*) continue ;; esac
               seen="$seen $d"; echo "$f ($(age "$f") old)"; done | head -3 | paste -sd ';' - | sed 's/;/; /g')
         [ -n "$recent" ] && ctx="${ctx:+$ctx }Newest checkpoints of projects inside this folder: $recent."
         # Earlier sessions opened right here kept their own folders; name only the newest,
         # as someone else's work unless the user resumes it.
+        # shellcheck disable=SC2010
         other=$(ls -t "$base/$p"--session-*/CHECKPOINT.md "$base/$p"--session-*/latest.md 2>/dev/null | grep -v -- "--session-${session:0:8}/" | head -1)
         [ -n "$other" ] && ctx="${ctx:+$ctx }This folder is not a git repo, so each session here keeps its own checkpoints (this one: $dir). Newest from another session: $other ($(age "$other") old)."
         [ -n "$ctx" ] && ctx="$ctx Read one only if the user resumes earlier work or runs /summary."

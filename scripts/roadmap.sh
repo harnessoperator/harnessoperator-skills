@@ -20,8 +20,10 @@
 now_max=${HO_ROADMAP_NOW:-3}
 cmd=${1:-check}; dir=$(cd "${2:-.}" 2>/dev/null && pwd -P) || { echo "roadmap: no such folder: $2" >&2; exit 1; }
 dir=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null || echo "$dir")
-f=$(cd "$dir" && ls ROADMAP.md docs/ROADMAP.md roadmap.md docs/roadmap.md 2>/dev/null | head -1)
-f="$dir/${f:-ROADMAP.md}"
+# In this order, not in that of ls, which follows the language setting: on a Mac disk both
+# spellings are one file, and git knows no history under the wrong one.
+f="$dir/ROADMAP.md"
+for c in ROADMAP.md docs/ROADMAP.md roadmap.md docs/roadmap.md; do [ -e "$dir/$c" ] && { f="$dir/$c"; break; }; done
 # days <date>: days since it; nothing when it is no date.
 days() { jq -n --arg d "$1" 'try ((now - ($d + "T00:00:00Z" | fromdateiso8601)) / 86400 | floor) catch empty'; }
 fails=0; warns=0
