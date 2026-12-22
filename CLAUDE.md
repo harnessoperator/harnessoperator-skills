@@ -16,7 +16,7 @@ bash tests/test-upkeep-safety.sh
 
 ## Layout
 
-`commands/` (22 files) · `compact/` (1 file) · `docs/` (1 file) · `hooks/` (5 files) · `scripts/` (17 files) · `tests/` (3 files)
+`commands/` (22 files) · `compact/` (1 file) · `docs/` (1 file) · `hooks/` (5 files) · `scripts/` (18 files) · `tests/` (3 files)
 
 ## Where the detail is
 

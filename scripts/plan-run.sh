@@ -22,13 +22,13 @@
 # what may not run together, a one-way door waits for a person, and nothing else is assumed,
 # so a swarm of any size takes whatever is ready and never two things that collide.
 #
-# State is one folder next to the plan (PLAN.run/): a claim is `mkdir`, which is atomic on
-# every filesystem, so two agents can never hold the same step; .done, .fail, .refuted and
-# .approved markers record outcomes; log.tsv is the append-only ledger (time, step, event,
+# State is one folder next to the plan (PLAN.run/): a claim is a folder whose `by` file only
+# one agent can create, so two agents can never hold the same step; .done, .fail, .refuted
+# and .approved markers record outcomes; log.tsv is the append-only ledger (time, step, event,
 # agent, model, attempt, evidence). The folder is stamped with a checksum of the plan's
 # Steps section, so markers from an older plan can never count for a changed one.
 # Reads (waves, cost, ready, status, order) never create the folder.
-# Needs bash 3.2+, a POSIX awk, cksum and the sibling plan-check.sh. Tests: bash tests/test-checkpoint.sh
+# Needs bash 3.2+, a POSIX awk, cksum and the siblings plan-check.sh and lock.sh. Tests: bash tests/test-checkpoint.sh
 
 here=$(cd "$(dirname "$0")" && pwd)
 cmd=$1 plan=$2
@@ -38,7 +38,7 @@ run="${plan%.md}.run"
 plandir=$(cd "$(dirname "$plan")" && pwd)
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/plan-run.XXXXXX") || exit 2
 locked=
-cleanup() { [ -n "$locked" ] && rm -rf "$run/.lock"; rm -rf "$tmp"; }
+cleanup() { [ -n "$locked" ] && rm -f "$run/.lock"; rm -rf "$tmp"; }
 trap cleanup EXIT
 # A reader that quits early (`| head`) is not an error worth printing.
 trap 'exit 0' PIPE
@@ -80,29 +80,12 @@ need_fresh() { changed && { echo "plan-run: the plan's steps changed since this 
 
 # --- lock -----------------------------------------------------------------------------------
 # Several agents call this at once, so every decision (is it ready, does it collide, claim
-# it) happens under one lock. The holder writes its pid into the lock; a waiter that finds
-# the holder dead removes the lock at once instead of waiting it out.
+# it) happens under one lock. A lock whose holder died is taken over at once (lock.sh).
+. "$here/lock.sh"
 lock() {
-  mkdir -p "$run"; i=0; nopid=0
-  while ! mkdir "$run/.lock" 2>/dev/null; do
-    i=$((i + 1)); pid=$(cat "$run/.lock/pid" 2>/dev/null)
-    if [ -z "$pid" ]; then nopid=$((nopid + 1)); else nopid=0; fi
-    # Dead holder, or a lock that has shown no pid for 2 s (its holder died right after mkdir).
-    if { [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; } || [ $nopid -gt 40 ]; then
-      # Rename first: of two waiters that both saw it dead, only one rename succeeds.
-      # shortcut: a waiter can still rename a lock taken in the instant between its read and its
-      # rename; it puts that one back when the pid inside is not the dead one. Rare; upgrade to
-      # flock(1) if it ever shows up in log.tsv as two claims of one step.
-      if mv "$run/.lock" "$run/.lock.stale.$$" 2>/dev/null; then
-        if [ "$(cat "$run/.lock.stale.$$/pid" 2>/dev/null)" = "$pid" ] && [ -n "$pid" ] || [ $nopid -gt 40 ]; then rm -rf "$run/.lock.stale.$$"
-        else mv "$run/.lock.stale.$$" "$run/.lock" 2>/dev/null || rm -rf "$run/.lock.stale.$$"; fi
-      fi
-      nopid=0; continue
-    fi
-    [ $i -gt 1200 ] && { echo "plan-run: could not take the lock in 60 s" >&2; exit 3; }
-    sleep 0.05
-  done
-  locked=1; echo $$ > "$run/.lock/pid"
+  mkdir -p "$run"
+  take_lock "$run/.lock" 1200 || { echo "plan-run: could not take the lock in 60 s. If no other agent is using this plan, delete $run/.lock" >&2; exit 3; }
+  locked=1
 }
 
 # --- ledger ---------------------------------------------------------------------------------
@@ -111,6 +94,14 @@ claimer() { head -1 "$run/$1.claim/by" 2>/dev/null; }
 logev() {   # step event agent attempt evidence
   [ -f "$run/log.tsv" ] || printf 'time\tstep\tevent\tagent\tmodel\tattempt\tevidence\n' > "$run/log.tsv"
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(now)" "$1" "$2" "${3:--}" "$(col "$1" 5)" "${4:--}" "$(printf '%s' "${5:--}" | tr '\t\n\r' '   ')" >> "$run/log.tsv"
+}
+
+# The claim is exclusive by itself (noclobber, see lock.sh), so a step stays with one agent
+# even if the lock around it ever failed. An mkdir would not do: see lock.sh.
+take_step() {   # step agent
+  mkdir -p "$run/$1.claim"
+  (set -C; printf '%s\n%s\n' "$2" "$(now)" > "$run/$1.claim/by") 2>/dev/null || die "step $1 is already claimed"
+  logev "$1" claim "$2" "$(( $(attempts "$1") + 1 ))" ""; echo "$1"
 }
 
 # --- what can run ---------------------------------------------------------------------------
@@ -236,9 +227,7 @@ case $cmd in
           running=$(awk -F'\t' '$1 == "S" { print $2 }' "$tmp/e")
           [ "$running" -lt "$max" ] || { echo "FULL $running/$max"; exit 0; }
         fi
-        mkdir "$run/$id.claim" || die "step $id could not be claimed"
-        printf '%s\n%s\n' "$agent" "$(now)" > "$run/$id.claim/by"
-        logev "$id" claim "$agent" "$(( $(attempts "$id") + 1 ))" ""; echo "$id" ;;
+        take_step "$id" "$agent" ;;
       *) echo "$v" ;;
     esac ;;
 
@@ -252,9 +241,7 @@ case $cmd in
       [ -f "$run/$id.done" ] && die "step $id is already done"
       die "step $id is not ready: a dependency is unfinished, or a running step writes the same path (see status)"
     fi
-    mkdir "$run/$id.claim" || die "step $id is already claimed"
-    printf '%s\n%s\n' "$agent" "$(now)" > "$run/$id.claim/by"
-    logev "$id" claim "$agent" "$(( $(attempts "$id") + 1 ))" ""; echo "$id" ;;
+    take_step "$id" "$agent" ;;
 
   done|fail|refuted)
     id=$3 ev=$4; [ -n "$ev" ] || { echo "usage: plan-run.sh $cmd <PLAN.md> <id> <evidence>" >&2; exit 2; }

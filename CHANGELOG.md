@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Two sessions no longer get the same decision number or plan step on Ubuntu 26.04.** `decision-log.sh add` and `plan-run.sh` used `mkdir` as their lock, and that system's `mkdir` (uutils coreutils) tells a caller that lost the race that it won ([uutils/coreutils#13970](https://github.com/uutils/coreutils/issues/13970)).
+  - New `scripts/lock.sh`, shared by both: bash creates the lock file itself, so no other tool decides who won. A killed holder's lock is taken over at once, by one caller only; before, two callers could both take it over, and `decision-log.sh` waited a minute.
+  - `decision-log.sh add` writes nothing when it cannot get the lock in 10 seconds, and says so. Before, it went on without the lock.
+  - 7 new tests (578 in all): the real race for many rounds, a stand-in `mkdir` that always lies to the loser, and holders killed while they hold the lock. CI prints which `mkdir` it has.
+- **ShellCheck is clean again.** Two lines in `hooks/checkpoint.sh` need `ls` for its order by time; the check is off there, with the reason.
+
 - **New `/upkeep` and `/roadmap`: a fourth group, Keep, for the project after it ships.**
   - `/upkeep` measures what decayed: branches with commits on no remote, npm and Composer advisories and outdated packages, work never committed, runtimes near the end of support, docs that name deleted files or link nowhere, sites that do not answer, certificate and domain dates, `security.txt`, dead sitemap pages, failing CI on the default branch, stale pull requests and unanswered issues, unannounced releases, leftovers. Findings are `FAIL`, `WARN` or `SKIP` with a fix marked ask or manual; each check is compared with the one before.
   - Facts: a project profile (`~/.claude/upkeep/<project>/profile.json`) names the one source of each fact and every place that repeats it (file, web page, GitHub description). The first run here found 20 commands in the repo, 17 on the website and 10 on GitHub.

@@ -26,4 +26,4 @@ jobs:
         run: rc=0; for t in tests/test-*.sh; do echo "== $t"; SH=/bin/bash bash "$t" || rc=1; done; exit $rc
       - name: ShellCheck
         if: ${{ !cancelled() && runner.os == 'Linux' }}
-        run: shellcheck -S warning scripts/done-contract.sh hooks/checkpoint.sh hooks/evidence-gate.sh hooks/brief-guard.sh scripts/doctor.sh scripts/cure.sh scripts/upkeep.sh scripts/roadmap.sh install.sh uninstall.sh
+        run: shellcheck -S warning scripts/done-contract.sh hooks/checkpoint.sh hooks/evidence-gate.sh hooks/brief-guard.sh scripts/doctor.sh scripts/cure.sh scripts/upkeep.sh scripts/roadmap.sh scripts/lock.sh install.sh uninstall.sh

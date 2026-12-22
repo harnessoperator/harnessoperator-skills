@@ -15,7 +15,7 @@
 #   decision-log.sh check [dir]  list IDs used more than once; exit 1 if any
 # Without [dir], the folder is this session's checkpoint folder (checkpoint-dir.sh: its
 # pin, else the repo root, else a per-session folder outside a repo). With [dir], the
-# folder is keyed from it alone. Needs bash; git is optional.
+# folder is keyed from it alone. Needs bash and the sibling lock.sh; git is optional.
 # Tests: bash tests/test-checkpoint.sh
 
 umask 077   # decisions quote the session; owner-only like the checkpoints beside them
@@ -35,16 +35,10 @@ case "$cmd" in
     entry=$(cat)
     grep -q '^## D? ' <<<"$entry" || { echo "The entry needs a '## D? — <date> — <title>' heading" >&2; exit 1; }
     # Two sessions logging at once both read the same highest ID and wrote D20 twice.
-    # mkdir is atomic on every filesystem (macOS has no flock); a lock older than a
-    # minute is left from a killed run and is taken over.
-    lock="$file.lock"
-    for _ in $(seq 100); do
-      mkdir "$lock" 2>/dev/null && break
-      [ -n "$(find "$lock" -maxdepth 0 -mmin +1 2>/dev/null)" ] && rmdir "$lock" 2>/dev/null
-      sleep 0.1
-    done
-    [ -d "$lock" ] || { echo "Could not lock $file" >&2; exit 1; }
-    trap 'rmdir "$lock" 2>/dev/null' EXIT
+    # Without the lock nothing is written: an entry that says it failed can be added again.
+    . "$(dirname "$0")/lock.sh"; lock="$file.lock"
+    take_lock "$lock" 200 || { echo "Could not lock $file in 10 s; nothing was added. If no other session is adding a decision, delete $lock" >&2; exit 1; }
+    trap 'rm -f "$lock"' EXIT
     id=$(nextid)
     if [ ! -s "$file" ]; then
       printf '# Decisions — %s\nSettled choices, newest last. Read before reopening one; change one only with a new entry that supersedes it.\n' \
