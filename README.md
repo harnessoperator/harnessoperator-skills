@@ -130,7 +130,7 @@ Then **start a new Claude Code session**, since hooks load at session start.
 **Requirements:** `bash`, `jq` (`brew install jq` or `apt install jq`), and a Claude
 Code version with `PreCompact`, `PostCompact`, `SessionStart`, `Stop` and `PreToolUse` hooks. `git` is
 optional; it is used to find the repo root and to check branch state. macOS and Linux
-are supported.
+are supported, and CI runs the test suite on both.
 
 `install.sh` is safe to run again, for example to update after a `git pull`. It
 merges into your existing settings instead of replacing them, never duplicates its
@@ -830,7 +830,8 @@ bash tests/test-upkeep-safety.sh
 `HOME`, so your own `~/.claude` is never touched. They cover hardlinks, retention,
 session-aware pointers, path handling, permissions, installer idempotency and
 uninstall, and what a hostile web page, an odd file name or a failing tool can do to a
-clean-up. The files are independent, so they can run at the same time. See
+clean-up. The files are independent, so they can run at the same time. CI runs them on Ubuntu
+and macOS, and runs ShellCheck. See
 [CONTRIBUTING.md](CONTRIBUTING.md) to add a skill.
 
 ## Roadmap

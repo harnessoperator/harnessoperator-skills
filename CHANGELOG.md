@@ -10,7 +10,8 @@
   - `/roadmap` keeps one `ROADMAP.md`: Now (three at most), Next, Later, Not doing, Shipped. `scripts/roadmap.sh check` enforces the limits. `/done` ships the roadmap item it closes.
   - New `scripts/upkeep.sh`, `scripts/roadmap.sh`, `tests/test-upkeep.sh` (83 tests), `tests/test-upkeep-safety.sh` (44 tests: a hostile sitemap, branch names with commands in them, two archives in one second, tools that fail quietly; 571 in all) and this repo's own `ROADMAP.md`. Twenty-two commands.
   - Network: `/upkeep`'s online check is the first thing in the pack that sends requests. The README and SECURITY.md say to whom. No hook does.
-- **Docs: claims that were no longer true.** "CI runs on Ubuntu and macOS" is gone: the workflow has not completed a run since mid-December, so tests are run locally before a merge. `CLAUDE.md` said 4 hooks (there are 5), and the guide gave two different test counts.
+- **CI runs every suite, and ShellCheck, even when one of them fails.** One failing test used to hide all that came after it.
+- **Docs: counts that were no longer true.** `CLAUDE.md` said 4 hooks (there are 5), and the guide gave two different test counts.
 
 - **`/router`: the `Weak match` line shows only when no situation fired.** A need phrased as a situation shares few words with its card by design, so the line appeared on needs the router answered correctly, including the demo router's own examples.
 

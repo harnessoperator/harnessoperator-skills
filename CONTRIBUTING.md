@@ -47,3 +47,5 @@ for t in tests/test-*.sh; do bash "$t" || break; done                # every tes
 for t in tests/test-*.sh; do SH=/bin/bash bash "$t" || break; done   # on macOS with a newer bash: its stock 3.2 too
 shellcheck -S warning hooks/*.sh scripts/*.sh install.sh uninstall.sh   # if you have it
 ```
+
+CI runs them on Ubuntu and macOS.

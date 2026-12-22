@@ -12,9 +12,9 @@ argues for it again. `/roadmap` keeps this file; `bash scripts/roadmap.sh check`
 - done when: `/upkeep` and `/roadmap` are merged and installed, and `upkeep.sh check --online` on this repo shows no false public fact
 - since: 2026-12-22
 
-### R2 — Every run of the public tests fails, so the page looks broken
-- why: the workflow does not start its jobs, and `main` shows a red cross to every visitor
-- done when: the last run on `main` is green, or the workflow is gone and nothing says there is one
+### R2 — On Ubuntu 26.04 two sessions can get the same decision number or plan step
+- why: `decision-log.sh` and `plan-run.sh` use `mkdir` as their lock, and on that system two callers can both succeed; the tests for it have failed on `main` since mid-December, while macOS passes
+- done when: both locks hold there, and the last run on `main` is green on both systems
 - since: 2026-12-22
 
 ## Next
