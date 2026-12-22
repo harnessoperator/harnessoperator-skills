@@ -48,4 +48,6 @@ for t in tests/test-*.sh; do SH=/bin/bash bash "$t" || break; done   # on macOS 
 shellcheck -S warning hooks/*.sh scripts/*.sh install.sh uninstall.sh   # if you have it
 ```
 
-CI runs them on Ubuntu and macOS.
+CI runs them on Ubuntu. It does not test macOS by itself, because GitHub often has no macOS
+runner for this repository: run them on a Mac before a merge, or start the macOS job with
+`gh workflow run test.yml --ref <branch>`.
