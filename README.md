@@ -4,20 +4,20 @@
 These skills make it remember, agree and prove.</strong></p>
 
 **What this is:** add-ons for [Claude Code](https://docs.claude.com/en/docs/claude-code)
-that fix the ways long agent sessions go wrong. They include 20 slash commands and 5 hooks
-that run on their own. You install them with one script. They need only `bash` and `jq`,
-and nothing leaves your machine.
+that fix the ways long agent sessions go wrong. They include 22 slash commands and 5 hooks
+that run on their own. You install them with one script. They need only `bash` and `jq`.
+Nothing leaves your machine, except when you ask `/upkeep` to check your project online.
 
 **Who it's for:** anyone who runs AI coding agents for hours a day, across many projects:
 "harness operators".
 
 **What changes:** work survives compaction and new sessions. The agent confirms the task
-before it builds. It can't say "tests pass" or "deployed" without a check. And the setup
-tells you when something in it is broken.
+before it builds. It can't say "tests pass" or "deployed" without a check. The setup
+tells you when something in it is broken, and a project that shipped stays true, safe and tidy.
 
 ---
 
-## The skills, in three groups
+## The skills, in four groups
 
 ### 1. Remember: nothing is lost between sessions
 
@@ -62,6 +62,14 @@ keep the state on disk instead.
 | **`/cure`** | Applies `/doctor`'s fixes. Safe ones run on their own; the rest need your OK. Then it checks again. | You type it |
 | **project picking** | In a folder holding many repos, a new session settles which project it's in before its first edit. | Automatic |
 
+### 4. Keep: the project stays good after it ships
+
+| Skill | What it does | How it runs |
+|---|---|---|
+| **`/upkeep`** | Measures what decayed since last time: work that exists on one machine only, dependencies with known holes, runtimes losing support, docs that name files long gone, a website or GitHub page that says something no longer true, a domain or certificate running out, releases nobody was told about, leftovers. `/upkeep fix` repairs it in small batches and archives instead of deleting. | You type it |
+| **`/roadmap`** | Keeps one short, honest `ROADMAP.md`: Now (three at most), Next, Later, Not doing. Problems, not features; every item with its evidence; what nobody would argue for today is let go. | You type it |
+| **upkeep reminder** | Says in one line at session start that a project's check is overdue. Only for projects you set up. | Automatic |
+
 **New here?** [docs/GUIDE.md](docs/GUIDE.md) explains every skill in depth and makes the
 case for running them.
 
@@ -83,6 +91,8 @@ big job     /swarm 6 audit billing    six agents, the right models, one reviewer
 be bold     /try a pricing page people screenshot   the version nobody asked for, in its own worktree
 explore     /adventure 10 the onboarding   ten bold directions at once, ranked by a reviewer
 weekly      /doctor  →  /cure         is everything still working? fix what isn't
+monthly     /upkeep  →  /upkeep fix   what went stale, unsafe or untrue since last time
+            /roadmap                  what comes next, and what to let go
 ```
 
 ## Use cases
@@ -100,6 +110,7 @@ weekly      /doctor  →  /cure         is everything still working? fix what is
 | The hooks stopped firing | Silent. You notice weeks later. | `/doctor` names the problem; `/cure` fixes it and checks again. |
 | "Almost done" all week | Merged but not deployed, deployed but never checked live. | `/define-done` lists the checks with owners; `/is-done` measures the gap; `/done` closes it. |
 | You want the remarkable version | "Be creative" gets the safe version with a gradient. | `/try` refuses the obvious answer and builds the bold one in its own worktree. |
+| A project that shipped in spring | The site quotes old numbers, a dependency has a hole, the domain runs out in three weeks. A customer tells you. | `/upkeep` lists it, worst first; `/upkeep fix` repairs it; the next session reminds you when the check is due. |
 | Where could the product go next? | Ten agents give the same ten ideas in different words. | `/adventure 10` forbids the obvious ten, sends each agent somewhere else, and a reviewer ranks what they built. |
 
 Fourteen worked examples, each with what happens with and without the skills, are in [docs/GUIDE.md](docs/GUIDE.md#fourteen-use-cases-where-they-make-the-biggest-difference).
@@ -119,7 +130,7 @@ Then **start a new Claude Code session**, since hooks load at session start.
 **Requirements:** `bash`, `jq` (`brew install jq` or `apt install jq`), and a Claude
 Code version with `PreCompact`, `PostCompact`, `SessionStart`, `Stop` and `PreToolUse` hooks. `git` is
 optional; it is used to find the repo root and to check branch state. macOS and Linux
-are supported, and CI runs the test suite on both.
+are supported.
 
 `install.sh` is safe to run again, for example to update after a `git pull`. It
 merges into your existing settings instead of replacing them, never duplicates its
@@ -128,7 +139,7 @@ own entries, and backs up every file it changes first
 
 | Installs | To |
 |---|---|
-| `commands/checkpoint.md`, `commands/summary.md`, `commands/swarm.md`, `commands/context-audit.md`, `commands/compact-check.md`, `commands/lesson.md`, `commands/distill.md`, `commands/try.md`, `commands/adventure.md`, `commands/decision.md`, `commands/idea.md`, `commands/plan.md`, `commands/prepare.md`, `commands/brief.md`, `commands/doctor.md`, `commands/cure.md`, `commands/define-done.md`, `commands/is-done.md`, `commands/done.md`, `commands/router.md` | `~/.claude/commands/` |
+| `commands/checkpoint.md`, `commands/summary.md`, `commands/swarm.md`, `commands/context-audit.md`, `commands/compact-check.md`, `commands/lesson.md`, `commands/distill.md`, `commands/try.md`, `commands/adventure.md`, `commands/decision.md`, `commands/idea.md`, `commands/plan.md`, `commands/prepare.md`, `commands/brief.md`, `commands/doctor.md`, `commands/cure.md`, `commands/define-done.md`, `commands/is-done.md`, `commands/done.md`, `commands/router.md`, `commands/upkeep.md`, `commands/roadmap.md` | `~/.claude/commands/` |
 | `hooks/checkpoint.sh` | `~/.claude/hooks/harnessoperator/checkpoint.sh` |
 | `hooks/evidence-gate.sh` | `~/.claude/hooks/harnessoperator/evidence-gate.sh` |
 | `hooks/brief-guard.sh` | `~/.claude/hooks/harnessoperator/brief-guard.sh` |
@@ -142,6 +153,7 @@ own entries, and backs up every file it changes first
 | `scripts/decision-log.sh`, `scripts/checkpoint-dir.sh` | `~/.claude/hooks/harnessoperator/` (run by `/decision`, `/checkpoint`, `/summary` and `/brief`, not hooks) |
 | `scripts/done-contract.sh` | `~/.claude/hooks/harnessoperator/done-contract.sh` (run by `/define-done`, `/is-done` and `/done`, not a hook) |
 | `scripts/router.sh` | `~/.claude/hooks/harnessoperator/router.sh` (run by `/router`, not a hook). Routers you build live in `~/.claude/routers/`, which the installer never touches |
+| `scripts/upkeep.sh`, `scripts/roadmap.sh` | `~/.claude/hooks/harnessoperator/` (run by `/upkeep` and `/roadmap`, not hooks). Profiles, reports and archives live in `~/.claude/upkeep/`, which the installer never touches |
 | `scripts/doctor.sh`, `scripts/cure.sh` | `~/.claude/hooks/harnessoperator/` (run by `/doctor` and `/cure`, not hooks), plus a `source` file naming the checkout it was installed from |
 | Hook entries: `PreCompact`, `PostCompact`, `SessionStart` (matcher `compact\|startup`), `Stop` (evidence gate, context watch), `PreToolUse` (brief guard, matcher `Edit\|Write\|MultiEdit\|NotebookEdit\|…ctx_patch`; checkpoint guard, matcher `Edit\|Write\|MultiEdit\|Bash\|…ctx_patch\|…ctx_shell\|…__shell`) | merged into `~/.claude/settings.json` |
 | `compact/compact-instructions.md` | appended to `~/.claude/CLAUDE.md` between `harnessoperator` marker comments |
@@ -544,6 +556,63 @@ writes the task back as a brief for you to confirm or correct before anything is
   (earlier ones are archived). A compacted session is pointed back at it, and
   `/checkpoint` takes its Goal from it.
 
+### `/upkeep`: the project, months after it shipped
+
+A finished project decays without anyone touching it, and nothing announces it. `/upkeep`
+goes and looks.
+
+```
+/upkeep                 measure; changes nothing
+/upkeep fix             the small things now, in batches, with your yes where it matters
+/upkeep all ~/code      every project in one table, the ones at risk first
+/upkeep retire          end a project properly
+```
+
+- **Facts have one source.** A project says the same thing in many places: how many commands
+  it has, what it costs, which versions it supports. In the project's profile each fact
+  names its source (a command, or a value you set) and every place that repeats it: a file, a
+  web page, the GitHub description. A check compares them all. The first run on this project
+  found 20 commands in the repo, 17 on the website and 10 on GitHub.
+- **At risk comes first.** Commits that are on no remote, packages with advisories, a runtime
+  out of support, a certificate or a domain running out. A tidy folder comes last.
+- **Precise, or silent.** A path in the docs is reported only if the repo once had that file
+  and lost it. A squash-merged branch is recognised by its pull request, so its commits do not
+  count as unsaved. A branch or worktree is offered only when it is merged and has been quiet
+  for three days, and a worktree only when it holds no ignored file, such as a `.env`, that
+  exists nowhere else.
+- **Not checked is said.** `SKIP` names every check that did not run, or got no answer, and
+  why. A check that silently did nothing looks the same as a pass.
+- **Archived, not deleted.** Branches move to `refs/archive/`, which keeps every commit; files
+  move to `~/.claude/upkeep/<project>/archive/`. Each step prints its undo.
+- **Care fits the project.** `active`, `stable`, `paused` or `archived` decides what is
+  checked and how often. Saying that an old project is over takes it off the list.
+- **What a script cannot read, it dates.** Social profiles and store listings are stamped when
+  somebody last looked, and with the last release announced there. Posts are drafted for you,
+  never sent.
+- **It stays small.** Anything bigger than an hour goes on the roadmap.
+
+It knows npm and Composer packages. For other ecosystems it says so with a `SKIP` line. Pages
+drawn by JavaScript and sitemaps of sitemaps are not read.
+
+### `/roadmap`: what comes next, and what does not
+
+```
+/roadmap                review it: move, merge, add, let go
+/roadmap add imports over 50 MB fail
+/roadmap start R5       into Now, with a checkable "done when", then /brief
+/roadmap ship R5        only when that check holds; changelog and announcements follow
+/roadmap drop R3: nobody asked since spring
+```
+
+- **Problems, not features,** each with its evidence. "Imports over 50 MB fail" leaves the
+  answer open; "rewrite the importer" has already decided.
+- **Limits a script checks.** Three items in Now. Sixty days there means split it, move it
+  back or drop it. After 180 days in Later, an item is argued for again or let go.
+- **Not doing** keeps the refusals with their reasons, so nobody argues them again next month.
+- **Built from what is there:** unfinished work in checkpoints, open issues, `/upkeep`
+  findings, what you said. You decide the order; it brings the evidence.
+- An existing roadmap in another shape is left as it is until you agree to convert it.
+
 ### The evidence gate: claims need a check from this turn
 
 A rule in `CLAUDE.md` that says "verify before you claim" is only a request. This
@@ -684,6 +753,9 @@ Set these in the `env` block of `~/.claude/settings.json`:
 | `HO_CONTEXT_WINDOW` | detected, else `200000` | Context window in tokens that `/compact-check` measures against |
 | `HO_EVIDENCE_GATE` | `on` | `off` disables the evidence gate |
 | `HO_BRIEF_GUARD` | `on` | `off` lets edits through to the brief's "Don't touch" paths |
+| `HO_UPKEEP_QUIET` | `3` | Days a branch or worktree must be unused before `/upkeep` offers to tidy it |
+| `HO_UPKEEP_ARCHIVE` | the project's folder in `~/.claude/upkeep/` | Where `/upkeep` moves archived files, for example a larger disk |
+| `HO_ROADMAP_NOW` | `3` | Items allowed in the roadmap's Now |
 
 | `HO_CHECKPOINT_AT` | `250000` | Context size in tokens at which the context watch asks the session to write its checkpoint before auto-compaction |
 
@@ -701,8 +773,13 @@ happens mid-turn without stopping the work.
 
 ## Safety and privacy
 
-- **Local only.** No network calls and no telemetry. The hook uses only `jq`, `git`
-  and core shell tools.
+- **Local only, with one exception you start yourself.** No telemetry, and no hook makes a
+  network call. `/upkeep` checks online: it asks your project's own sites, GitHub (through
+  `gh`), your package registry, endoflife.date, and the registry that holds your domain. Those
+  services see the package names, the runtime versions and the domain. Ask for an offline check
+  and nothing is sent.
+- **No commands from a repo.** The upkeep profile holds commands that the check runs, so it is
+  kept in `~/.claude/upkeep/`. A cloned project cannot bring its own.
 - **Owner-only files.** Checkpoints and transcripts can quote anything from your
   session, secrets included, so the hook creates them with `umask 077` (folders
   `700`, files `600`).
@@ -726,7 +803,8 @@ problem.
 
 This removes the hook entries (other hooks are kept), the hook and helper scripts, the
 compact instructions block, and every command you haven't edited (an edited one is kept). Your
-checkpoints stay in `~/.claude/checkpoints/`; delete that folder to remove them too.
+checkpoints stay in `~/.claude/checkpoints/`, and your upkeep profiles and archived files in
+`~/.claude/upkeep/`; delete those folders to remove them too, after a look at what is archived.
 
 ## Troubleshooting
 
@@ -744,18 +822,22 @@ checkpoints stay in `~/.claude/checkpoints/`; delete that folder to remove them 
 
 ```bash
 bash tests/test-checkpoint.sh
+bash tests/test-upkeep.sh
+bash tests/test-upkeep-safety.sh
 ```
 
-444 black-box tests run the real hook, helper scripts, installer and uninstaller against a temporary
+571 black-box tests run the real hook, helper scripts, installer and uninstaller against a temporary
 `HOME`, so your own `~/.claude` is never touched. They cover hardlinks, retention,
 session-aware pointers, path handling, permissions, installer idempotency and
-uninstall. CI runs them on Ubuntu and macOS, and runs ShellCheck. See
+uninstall, and what a hostile web page, an odd file name or a failing tool can do to a
+clean-up. The files are independent, so they can run at the same time. See
 [CONTRIBUTING.md](CONTRIBUTING.md) to add a skill.
 
 ## Roadmap
 
-More skills for harness operators are coming. Ideas and pull requests are welcome:
-open an issue describing the problem you keep solving by hand.
+What is being worked on, what comes next and what will not be done is in
+[ROADMAP.md](ROADMAP.md). Ideas and pull requests are welcome: open an issue describing the
+problem you keep solving by hand.
 
 ## License
 

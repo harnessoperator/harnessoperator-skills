@@ -7,7 +7,7 @@ This is the long-form companion to the [README](../README.md): what every skill 
 fourteen situations where they change the outcome, and why they are worth running if you
 operate AI coding agents all day. Install and configuration details stay in the README.
 
-20 commands · 5 hooks · 444 black-box tests · CI on Ubuntu and macOS · needs only bash and jq
+22 commands · 5 hooks · 571 black-box tests · macOS and Linux · needs only bash and jq
 
 ---
 
@@ -29,6 +29,8 @@ by hand, and the skill that takes each one over.
 | The knowledge exists (a skill, a rule, a past project) and the agent never finds it, or picks the one that only looks right. | `/router` | Every item is described once on a card; situations say which cards serve which need; the agent reads five cards, not the source. |
 | Instructions that load at every start pile up, contradict each other and go stale. | `/context-audit` | What loads is measured, its faults are proven, and fixes are applied only on your approval. |
 | A hook breaks silently and nobody notices for weeks. | `/doctor` · `/cure` | Every way the setup breaks is checked in one command, and each fix is a tested, backed-up step. |
+| The project shipped, and months later its site, docs and dependencies are quietly out of date. | `/upkeep` | What decayed is measured, worst first, and repaired in small batches. Leftovers are archived with an undo. The next session says when the check is due. |
+| Everything is a priority, or the plan was written once and never read again. | `/roadmap` | Three items in Now, each with its evidence and a "done when". What nobody would argue for today is let go. |
 | The work is "almost done" for days, and the last steps (merge, deploy, check it live) get lost. | `/define-done` · `/is-done` · `/done` | Done becomes a list of checks with owners. The gap is measured, and "done" is said only when nothing is left. |
 | A hard job worked, and the next one like it starts from zero. | `/distill` | The path that worked, dead ends included, becomes a skill built from the session's own evidence. |
 | You ask for something great and get the safe, predictable version. | `/try` | The sensible answer is named and refused. The bold version is built for real, in a worktree of its own. |
@@ -48,6 +50,7 @@ by hand, and the skill that takes each one over.
 | **Finish** | `/is-done` · `/done` | Measure the gap to done now, then close the agent's part and prove it. |
 | **Keep** | `/distill` | A job that worked becomes a skill, so the next one starts where this one ended. |
 | **Maintain** | `/doctor` · `/cure` | Find what is broken in the setup, then fix it safely and check again. |
+| **Look after** | `/upkeep` · `/roadmap` | Between the big pieces of work: keep what shipped true, safe and tidy, and decide what comes next. |
 
 The **evidence gate** runs at every stop of every turn. No claim of "passes", "live" or
 "merged" gets through without a check run after the last code edit.
@@ -432,6 +435,51 @@ before → after.
 **What's different:** "is it even running?" gets an answer in one command, and the repair
 can't make things worse. A fix only counts once the second check says OK.
 
+### Look after: the project, months after it shipped
+
+`/doctor` looks after the harness. These two look after what you built with it.
+
+#### `/upkeep [fix | setup | all | retire]`
+
+Software that nobody touches still goes wrong. A dependency gets a known hole, a certificate
+runs out, the README names a file that moved, the website quotes the numbers of two releases
+ago. A study of over 3,000 GitHub projects found that 28.9% of the most popular ones
+[named code in their docs that no longer existed](https://link.springer.com/article/10.1007/s10664-023-10397-6).
+None of it raises an alarm.
+
+- **One profile per project** says how much care it needs (active, stable, paused,
+  archived), which facts are repeated where, which sites and runtimes it depends on, and
+  which social profiles or listings describe it.
+- **A script measures.** Work on no remote, advisories, support dates, dead links and paths
+  in the docs, each fact against its source, pages that do not answer, domain and certificate
+  dates, failing CI, unanswered issues, leftovers. What it did not check, it says.
+- **The model reads what a script can't:** do the README, the home page and the profiles
+  still describe the same product, and is it the one that exists today?
+- **`/upkeep fix` works in a fixed order:** save, security, technology, truth, leftovers,
+  public. One kind of change per commit. New package versions wait 7 days unless they fix a
+  hole. Anything bigger than an hour goes on the roadmap.
+- **Nothing is deleted.** Branches and files are archived, and each step prints its undo.
+  What cannot be proven merged or copied elsewhere stays where it is, and the reason is given.
+  Publishing, posting and paying stay with you.
+
+**What's different:** a cleaning day happens once. This is a loop: each check is compared with
+the one before, and a session opened in an overdue project says so. And the facts check finds
+the mistake nobody looks for: the same number, right in one place and wrong in four.
+
+#### `/roadmap [add | start | ship | drop]`
+
+One `ROADMAP.md` in the repo: Now, Next, Later, Not doing, Shipped. Items are problems with
+their evidence, never features with a date.
+
+- The limits are checked by a script: three items in Now, a reason and a "done when" on each,
+  a review date, nothing in Later for more than 180 days without a new argument.
+- A review gathers what is new (unfinished work in checkpoints, issues, upkeep findings) and
+  proposes moves. You decide.
+- `start` hands the item to `/brief`; `ship` asks for proof first.
+
+**What's different:** most roadmaps fail by growing. This one is built to let go: an important
+problem comes back by itself, and the refusals stay written down with their reasons.
+
 ---
 
 ## Fourteen use cases where they make the biggest difference
@@ -652,12 +700,12 @@ over, with files, hooks and checks instead of reminders.
   how many decisions, which project. Files are read only when needed, so the skills don't
   add the bloat they exist to fight.
 - **Safe by default.** Hooks always exit 0 and never block a compaction. Files are readable
-  only by you. Nothing is written into your repo. Audits and lessons change shared files
+  only by you. Nothing is written into your repo, except the `ROADMAP.md` you ask for. Audits and lessons change shared files
   only after your yes, with a backup.
 - **Tuned on real sessions.** The evidence gate was replayed over 408 real turns before it
   shipped. Each false alarm it raised in live use became a regression test.
-- **No dependencies.** bash, jq and git. It runs on macOS's stock bash 3.2 and on Linux,
-  with 414 black-box tests on both in CI. Installing twice changes nothing, and uninstall
+- **No dependencies.** bash, jq and git. It runs on macOS's stock bash 3.2 and on Linux.
+  Installing twice changes nothing, and uninstall
   removes it all.
 
 ## Install

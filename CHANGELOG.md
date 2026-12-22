@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **New `/upkeep` and `/roadmap`: a fourth group, Keep, for the project after it ships.**
+  - `/upkeep` measures what decayed: branches with commits on no remote, npm and Composer advisories and outdated packages, work never committed, runtimes near the end of support, docs that name deleted files or link nowhere, sites that do not answer, certificate and domain dates, `security.txt`, dead sitemap pages, failing CI on the default branch, stale pull requests and unanswered issues, unannounced releases, leftovers. Findings are `FAIL`, `WARN` or `SKIP` with a fix marked ask or manual; each check is compared with the one before.
+  - Facts: a project profile (`~/.claude/upkeep/<project>/profile.json`) names the one source of each fact and every place that repeats it (file, web page, GitHub description). The first run here found 20 commands in the repo, 17 on the website and 10 on GitHub.
+  - `/upkeep fix` goes in a fixed order (save, security, technology, truth, leftovers, public). `tidy branches` moves merged branches to `refs/archive/`, squash-merged ones included when a merged pull request ends in exactly that commit; `tidy worktree` refuses one that holds an ignored file found nowhere else, was used in the last three days, is locked, is in the middle of a merge, or is the checkout these skills were installed from; `archive` and `restore` move files out and back. Each prints its undo.
+  - `/upkeep all [folder]` shows every project in one table; `/upkeep retire` ends one properly. A session opened in a project whose check is overdue is told so in one line.
+  - `/roadmap` keeps one `ROADMAP.md`: Now (three at most), Next, Later, Not doing, Shipped. `scripts/roadmap.sh check` enforces the limits. `/done` ships the roadmap item it closes.
+  - New `scripts/upkeep.sh`, `scripts/roadmap.sh`, `tests/test-upkeep.sh` (83 tests), `tests/test-upkeep-safety.sh` (44 tests: a hostile sitemap, branch names with commands in them, two archives in one second, tools that fail quietly; 571 in all) and this repo's own `ROADMAP.md`. Twenty-two commands.
+  - Network: `/upkeep`'s online check is the first thing in the pack that sends requests. The README and SECURITY.md say to whom. No hook does.
+- **Docs: claims that were no longer true.** "CI runs on Ubuntu and macOS" is gone: the workflow has not completed a run since mid-December, so tests are run locally before a merge. `CLAUDE.md` said 4 hooks (there are 5), and the guide gave two different test counts.
+
 - **`/router`: the `Weak match` line shows only when no situation fired.** A need phrased as a situation shares few words with its card by design, so the line appeared on needs the router answered correctly, including the demo router's own examples.
 
 - **`/router`: four fixes from a second independent review.**

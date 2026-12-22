@@ -273,6 +273,10 @@ case "$event" in
       # and /is-done asks before picking it up.
       theirs=$(ls -t "$dir"/done/*.md 2>/dev/null | while IFS= read -r f; do still_open "$f" && { echo "$f"; break; }; done)
       [ -n "$theirs" ] && ctx="${ctx:+$ctx }Open definition of done from an earlier session in this project: $theirs ($(open_count "$theirs") criteria open). If the user resumes that work, run /is-done to pick it up."
+      # Upkeep only works when somebody comes back to it. A project with a profile (/upkeep
+      # setup) gets one line when its check is overdue; every other project costs nothing.
+      up="$(dirname "$0")/upkeep.sh"
+      [ -d "$HOME/.claude/upkeep" ] && [ -f "$up" ] && u=$(bash "$up" due "$cwd" 2>/dev/null) && [ -n "$u" ] && ctx="${ctx:+$ctx }$u"
       [ -z "$ctx" ] && exit 0
     else
       # This session's own newest checkpoint, not whichever session compacted last. Search

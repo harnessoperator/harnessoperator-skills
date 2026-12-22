@@ -31,7 +31,7 @@ The user is closing with gaps, on purpose. Record it; don't argue and don't do m
    - A criterion that fails twice with the same result: stop working on it, write `  - blocked: <what was tried, what it showed>` under it, and go on to the next. Don't try a third way without the user.
 4. **Measure again.** Every criterion, fresh, as in step 1. Work done after a check makes that check old.
 5. **Close or hand over.**
-   - **Every criterion met or waived:** set the status to `done`, add a History line, then close the records: run `/checkpoint`; record real choices with `/decision`; remove worktrees and test data the contract names. If `harness-operator` MCP tools are available, call `claim_done` on the `hope-task` with one evidence item per criterion.
+   - **Every criterion met or waived:** set the status to `done`, add a History line, then close the records: run `/checkpoint`; record real choices with `/decision`; remove worktrees and test data the contract names; if the work is an item on the project's ROADMAP.md, follow `ship` in `~/.claude/commands/roadmap.md`. If `harness-operator` MCP tools are available, call `claim_done` on the `hope-task` with one evidence item per criterion.
    - **Only the user's criteria left:** set the status to `your-move`. Not done.
    - **Agent criteria left (blocked):** set the status back to `open`. Not done.
 
