@@ -1,6 +1,6 @@
 # harnessoperator-skills
 
-**Claude Code add-ons for people who run AI coding agents all day. Three groups: Remember (work survives compaction and new sessions), Prove (agree the task, check every claim) and Run (swarms, context audit, /doctor and /cure). Part of the Harness Operator project.**
+**Claude Code add-ons for people who run AI coding agents all day. Four groups: Remember (work survives compaction and new sessions), Prove (agree the task, check every claim), Run (swarms, context audit, /doctor and /cure) and Keep (/upkeep and /roadmap: the project stays good after it ships). Part of the Harness Operator project.**
 
 Read [README.md](README.md) first; this file is the orientation and the rules.
 
@@ -10,16 +10,18 @@ Read [README.md](README.md) first; this file is the orientation and the rules.
 ./install.sh
 ./uninstall.sh
 bash tests/test-checkpoint.sh
+bash tests/test-upkeep.sh
+bash tests/test-upkeep-safety.sh
 ```
 
 ## Layout
 
-`commands/` (20 files) · `compact/` (1 file) · `docs/` (1 file) · `hooks/` (4 files) · `scripts/` (15 files) · `tests/` (1 file)
+`commands/` (22 files) · `compact/` (1 file) · `docs/` (1 file) · `hooks/` (5 files) · `scripts/` (17 files) · `tests/` (3 files)
 
 ## Where the detail is
 
 README.md covers: Why · Quick start · How to use them · How it works · Configuration · Safety and privacy · Uninstall · Troubleshooting · Development · Roadmap · License.
-Other docs: `docs/GUIDE.md` (every skill, fourteen use cases, why), `CONTRIBUTING.md`, `SECURITY.md`. Keep the guide's counts and skill list in step when a skill is added.
+Other docs: `ROADMAP.md` (what comes next; `/roadmap` keeps it), `docs/GUIDE.md` (every skill, fourteen use cases, why), `CONTRIBUTING.md`, `SECURITY.md`. Keep the guide's counts and skill list in step when a skill is added.
 
 ## Rules
 

@@ -22,6 +22,7 @@ are all welcome.
 commands/   slash commands (Markdown prompts) -> ~/.claude/commands/
 hooks/      hook scripts                      -> ~/.claude/hooks/harnessoperator/
 compact/    CLAUDE.md blocks                  -> ~/.claude/CLAUDE.md (between markers)
+scripts/    helpers the commands run         -> ~/.claude/hooks/harnessoperator/
 tests/      black-box tests, run against a temporary HOME
 install.sh / uninstall.sh
 ```
@@ -36,12 +37,15 @@ install.sh / uninstall.sh
 3. Add tests to `tests/`. They must use a temporary `HOME`, never the real one.
 4. Document it in `README.md`: what it does, when to use it, and how.
 5. Add a line to `CHANGELOG.md`.
+6. Correct the counts. They are in the README, the guide, `CLAUDE.md`, the website and the
+   GitHub description; `/upkeep` with a profile for this repo finds every one that disagrees.
 
 ## Before you open a pull request
 
 ```bash
-bash tests/test-checkpoint.sh                                       # every test passes
-shellcheck -S warning hooks/*.sh install.sh uninstall.sh            # if you have it
+for t in tests/test-*.sh; do bash "$t" || break; done                # every test passes
+for t in tests/test-*.sh; do SH=/bin/bash bash "$t" || break; done   # on macOS with a newer bash: its stock 3.2 too
+shellcheck -S warning hooks/*.sh scripts/*.sh install.sh uninstall.sh   # if you have it
 ```
 
-CI runs both on Ubuntu and macOS.
+CI runs them on Ubuntu and macOS.
