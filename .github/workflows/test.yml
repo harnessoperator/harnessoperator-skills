@@ -4,17 +4,17 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   test:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, macos-26, macos-26-intel, macos-15, macos-15-intel]  # PROBE: which types get a runner
-    runs-on: ${{ matrix.os }}
+    # GitHub often has no macOS runner for this repository (all five free types, 2026-12-22). It
+    # drops the job after 15 minutes, and main turned red with no test run. So macOS starts only by
+    # hand: gh workflow run test.yml --ref <branch>
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && 'macos-15-intel' || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
       - name: Tool versions

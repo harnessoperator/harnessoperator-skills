@@ -7,6 +7,7 @@
   - `decision-log.sh add` writes nothing when it cannot get the lock in 10 seconds, and says so. Before, it went on without the lock.
   - 7 new tests (578 in all): the real race for many rounds, a stand-in `mkdir` that always lies to the loser, and holders killed while they hold the lock. CI prints which `mkdir` it has.
 - **`/roadmap` on a Mac no longer gives an old id to a new item.** With a language setting such as `en_US.UTF-8`, `roadmap.sh` looked for `roadmap.md` instead of `ROADMAP.md`, and so missed the ids that had left the file.
+- **CI tests macOS only when started by hand.** GitHub often has no macOS runner for this repository and drops the job after 15 minutes, so `main` was red with no test run. Until that changes, run the suites on a Mac before a merge, or start the job with `gh workflow run test.yml --ref <branch>`.
 - **ShellCheck is clean again.** Two lines in `hooks/checkpoint.sh` need `ls` for its order by time; the check is off there, with the reason.
 
 - **New `/upkeep` and `/roadmap`: a fourth group, Keep, for the project after it ships.**
