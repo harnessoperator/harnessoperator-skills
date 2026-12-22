@@ -17,6 +17,8 @@ make_lock() { (set -C; echo $$ > "$1") 2>/dev/null; }
 
 # True for a lock whose holder can no longer give it back: its process is gone, or it has
 # named no process for over a minute (killed before it could write, or an old folder lock).
+# shortcut: callers must see each other's processes. Two containers that share one folder do
+# not, so each finds the other's lock stale; add the host's name to the lock if that is used.
 lock_is_stale() {
   local holder=; { read -r holder < "$1"; } 2>/dev/null
   if [ -n "$holder" ]; then ! kill -0 "$holder" 2>/dev/null
