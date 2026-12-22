@@ -6,6 +6,7 @@
   - New `scripts/lock.sh`, shared by both: bash creates the lock file itself, so no other tool decides who won. A killed holder's lock is taken over at once, by one caller only; before, two callers could both take it over, and `decision-log.sh` waited a minute.
   - `decision-log.sh add` writes nothing when it cannot get the lock in 10 seconds, and says so. Before, it went on without the lock.
   - 7 new tests (578 in all): the real race for many rounds, a stand-in `mkdir` that always lies to the loser, and holders killed while they hold the lock. CI prints which `mkdir` it has.
+- **`/roadmap` on a Mac no longer gives an old id to a new item.** With a language setting such as `en_US.UTF-8`, `roadmap.sh` looked for `roadmap.md` instead of `ROADMAP.md`, and so missed the ids that had left the file.
 - **ShellCheck is clean again.** Two lines in `hooks/checkpoint.sh` need `ls` for its order by time; the check is off there, with the reason.
 
 - **New `/upkeep` and `/roadmap`: a fourth group, Keep, for the project after it ships.**
